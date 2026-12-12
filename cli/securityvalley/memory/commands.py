@@ -110,7 +110,8 @@ def _show(console: Console, memory: AssetMemory) -> None:
     if findings:
         console.print(table)
     for d in dead_ends:
-        console.print(Text(f"Dead end: {d.area}: {d.attempted}. {d.reason}", style="dim"))
+        reason = d.reason[:1].upper() + d.reason[1:]
+        console.print(Text(f"Dead end: {d.area}: {d.attempted}. {reason}", style="dim"))
     for decision in decisions:
         console.print(Text(f"Decision {decision.id}: {decision.text}"))
 

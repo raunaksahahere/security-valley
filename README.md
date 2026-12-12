@@ -28,6 +28,7 @@
 | --- | --- |
 | Video (3 minutes) | To be added |
 | Live showcase | To be added |
+| Slides | [docs/slides.pdf](docs/slides.pdf) ([PowerPoint](docs/slides.pptx)) |
 | Problem statement | PS-06 · Open Innovation ([all statements](https://www.buildathon.studio1hq.com/problem-statements)) |
 
 ## The problem
@@ -103,7 +104,7 @@ flowchart LR
 ├── cli/                          # the product
 │   ├── securityvalley/memory/    # the only code that talks to Geniffy
 │   └── tests/
-├── docs/                         # proof that the coding agent uses Geniffy
+├── docs/                         # slides, and proof that the coding agent uses Geniffy
 ├── demo/shop.py                  # a deliberately vulnerable shop in three releases
 ├── frontend/                     # static showcase for Vercel
 ├── backend/                      # showcase API for Render, runs the CLI's memory package
