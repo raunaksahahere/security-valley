@@ -118,7 +118,8 @@ flowchart LR
 
 ## Run it locally
 
-You need Python 3.12 and a [Geniffy key](https://geniffy.com/app/keys). A full `scan` also needs
+You need Python 3.12 or newer and a [Geniffy key](https://geniffy.com/app/keys). On Debian or
+Ubuntu, first run `sudo apt install python3-venv`. A full `scan` also needs
 Docker and an LLM key.
 
 ```bash
