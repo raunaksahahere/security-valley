@@ -73,6 +73,8 @@ def test_a_bug_is_remembered_fixed_and_caught_coming_back(
     task = (run_dir / "task.md").read_text()
     assert "SQL injection in search" in task
     assert "record_retest" not in task
+    assert "seconds ago" in task
+    assert "SQL injection in search: fixed" in task
 
     code, memory, _ = scan(shop(3), "three", "")
     assert code == 2

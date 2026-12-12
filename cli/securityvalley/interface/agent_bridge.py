@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from securityvalley.memory import MemorySession, MemoryUnavailableError
-from securityvalley.memory.replay import retest
+from securityvalley.memory.replay import RetestResult, retest
 
 
 if TYPE_CHECKING:
@@ -114,7 +114,8 @@ class OwnAgentRun:
     session: MemorySession | None = None
     env: dict[str, str] = field(default_factory=dict)
     resume: Callable[[str, str], list[str]] | None = None
-    write_task: Callable[[], None] | None = None
+    # Writes task.md once memory is replayed, with what the replay already settled.
+    write_task: Callable[[list[RetestResult]], None] | None = None
     name: str = "Agent"
     task: str = "Security assessment"
 
@@ -142,17 +143,18 @@ class OwnAgentRun:
 
     def start(self) -> None:
         self.tracer.log_agent_creation(AGENT_ID, self.name, self.task)
-        self.replay_memory()
+        replayed = self.replay_memory()
         # After the replay, so the agent is told what is true now.
         if self.write_task:
-            self.write_task()
+            self.write_task(replayed)
         with self._lock:
             self._launch(self.command)
 
-    def replay_memory(self) -> None:
+    def replay_memory(self) -> list[RetestResult]:
         """Retest what memory holds before the agent starts: no AI, seconds, and shown first."""
+        replayed: list[RetestResult] = []
         if self.session is None:
-            return
+            return replayed
         for memory in self.session.memories:
             if memory.asset.base_url is None:
                 continue
@@ -164,6 +166,7 @@ class OwnAgentRun:
             except (MemoryUnavailableError, OSError, ValueError) as e:
                 self.tracer.update_tool_execution(execution, "failed", {"output": str(e)})
                 continue
+            replayed += results
             lines = []
             for result in results:
                 lines.append(f"{result.after.replace('_', ' ')}: {result.finding.title}")
@@ -175,6 +178,7 @@ class OwnAgentRun:
                     )
             output = "\n".join(lines) or "Nothing remembered to replay."
             self.tracer.update_tool_execution(execution, "completed", {"output": output})
+        return replayed
 
     def send(self, message: str) -> None:
         """A message from the chat box. While the agent works it waits for the turn to end."""
@@ -334,8 +338,8 @@ def own_agent_run(args: Any, tracer: Tracer) -> OwnAgentRun:
     command = stream_command(args.agent, sources)
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    def write_task() -> None:
-        task = own_agent.build_task(args.targets_info, session, args.instruction)
+    def write_task(replayed: list[RetestResult]) -> None:
+        task = own_agent.build_task(args.targets_info, session, args.instruction, replayed)
         (run_dir / "task.md").write_text(task, encoding="utf-8")
 
     return OwnAgentRun(

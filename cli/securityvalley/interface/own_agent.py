@@ -72,7 +72,7 @@ A remembered finding you tested again:
 {{"type": "retest", "finding_id": "...", "still_vulnerable": true, "evidence": "..."}}
 
 ## What is already known
-
+{replayed}
 {memory}
 """
 
@@ -153,8 +153,29 @@ def agent_command(agent: str, sources: list[str], *, non_interactive: bool) -> l
     return [program, *command[1:]]
 
 
+def _replayed_note(replayed: list[RetestResult]) -> str:
+    """What Security Valley re-tested a moment ago, so the agent spends nothing on it."""
+    lines = [
+        f"- {r.finding.id} {r.finding.title}: "
+        + ("still vulnerable" if r.outcome == "vulnerable" else "fixed")
+        for r in replayed
+        if r.outcome in ("vulnerable", "not_reproduced")
+    ]
+    if not lines:
+        return ""
+    return (
+        "\nSecurity Valley replayed the saved proofs of these findings seconds ago and has "
+        "already recorded the result. Do not test them again or write retest lines for them:\n"
+        + "\n".join(lines)
+        + "\n"
+    )
+
+
 def build_task(
-    targets_info: list[dict[str, Any]], session: MemorySession | None, instruction: str | None
+    targets_info: list[dict[str, Any]],
+    session: MemorySession | None,
+    instruction: str | None,
+    replayed: list[RetestResult] | None = None,
 ) -> str:
     targets = []
     for target in targets_info:
@@ -165,6 +186,7 @@ def build_task(
         targets="\n".join(targets),
         instruction=f"\n## Request from the person\n\n{instruction}\n" if instruction else "",
         results=RESULTS,
+        replayed=_replayed_note(replayed or []),
         # The briefing is written for the built-in agent's tools. Here a line in the file does it.
         memory=re.sub(
             r"call record_retest\s+with the result",
@@ -208,7 +230,7 @@ def prepare(
         for result in retest(memory)
     ]
     run_dir.mkdir(parents=True, exist_ok=True)
-    task = build_task(targets_info, session, instruction)
+    task = build_task(targets_info, session, instruction, replayed)
     (run_dir / "task.md").write_text(task, encoding="utf-8")
     return run_dir, replayed
 
