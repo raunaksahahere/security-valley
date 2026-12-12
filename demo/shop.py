@@ -84,15 +84,18 @@ class Shop(BaseHTTPRequestHandler):
         pass
 
 
-def make_server(port: int, release: int) -> ThreadingHTTPServer:
+def make_server(port: int, release: int, host: str = "127.0.0.1") -> ThreadingHTTPServer:
     handler = type("Release", (Shop,), {"release": release})
-    return ThreadingHTTPServer(("127.0.0.1", port), handler)
+    return ThreadingHTTPServer((host, port), handler)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Deliberately vulnerable demo shop")
     parser.add_argument("--release", type=int, choices=(1, 2, 3), default=1)
     parser.add_argument("--port", type=int, default=5001)
+    # A scan runs in a Docker container, which reaches this computer at the bridge address
+    # (172.17.0.1 by default), not at 127.0.0.1. The bridge is not reachable from the network.
+    parser.add_argument("--host", default="127.0.0.1", help="address to listen on (172.17.0.1 for a scan)")
     options = parser.parse_args()
-    print(f"Para Shop release {options.release} on http://127.0.0.1:{options.port}")
-    make_server(options.port, options.release).serve_forever()
+    print(f"Para Shop release {options.release} on http://{options.host}:{options.port}")
+    make_server(options.port, options.release, options.host).serve_forever()

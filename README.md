@@ -135,21 +135,26 @@ will refuse it.
 it through a Cloudflare tunnel with a key: `gpt-oss-20b` when 14 GB of RAM is free, otherwise
 `Qwen3-4B-Instruct-2507` in about 6 GB. It prints the lines to put in `.env`.
 Before the first scan, run `cli/.venv/bin/python scripts/warm-model.py` so the model caches the
-scanner's instructions in pieces, each well under Cloudflare's 100-second limit.
+scanner's instructions in pieces, each under Cloudflare's 100-second limit. The cache is saved on
+the host and reloaded next time. On a laptop processor that is still slow (12 to 16 tokens a
+second, falling as the prompt grows), so `SV_GPU=vulkan` runs the model on built-in graphics.
 
 Try it on the demo shop. Run the shop in a second terminal, and stop it and start
-`--release 2`, then `--release 3`, between re-tests.
+`--release 2`, then `--release 3`, between re-tests. The scan runs in a Docker container, which
+reaches this computer at the Docker bridge address, not at 127.0.0.1, so the shop listens there.
+The bridge is 172.17.0.1 unless `ip -4 addr show docker0` says otherwise, and it can't be reached
+from the network. Use the same address for every command: memory is kept per host and port.
 
 ```bash
-python demo/shop.py --release 1
+python demo/shop.py --release 1 --host 172.17.0.1
 ```
 
 ```bash
-securityvalley scan -t http://127.0.0.1:5001 -n     # assess and remember
-securityvalley memory show -t http://127.0.0.1:5001
-securityvalley retest -t http://127.0.0.1:5001      # after each new release
-securityvalley memory decide -t http://127.0.0.1:5001 "The greeting page is being removed."
-securityvalley memory forget -t http://127.0.0.1:5001 --yes
+securityvalley scan -t http://172.17.0.1:5001 -n     # assess and remember
+securityvalley memory show -t http://172.17.0.1:5001
+securityvalley retest -t http://172.17.0.1:5001      # after each new release
+securityvalley memory decide -t http://172.17.0.1:5001 "The greeting page is being removed."
+securityvalley memory forget -t http://172.17.0.1:5001 --yes
 ```
 
 `scan --no-memory` starts from zero, for comparing runs. `retest` and `scan -n` exit with 2 when
