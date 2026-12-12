@@ -27,9 +27,11 @@ from securityvalley.llm import LLM, LLMConfig
 from securityvalley.llm.request_queue import complete
 
 
-# The 4B model on Abhirup's computer reads about 45 tokens a second, so each step adds about
-# 1,500 tokens (about 33 seconds). Set WARM_STEPS for a faster or slower machine.
-STEPS = int(os.getenv("WARM_STEPS", "14"))
+# The 4B model on Abhirup's laptop reads 12 to 16 tokens a second once it is hot, so each of
+# 20 steps adds about 1,050 tokens (70 to 90 seconds), under the tunnel's 100. A step that
+# runs over still gets cached, and the client's retry then answers from the cache.
+# Set WARM_STEPS for a faster or slower machine.
+STEPS = int(os.getenv("WARM_STEPS", "20"))
 
 
 def slot(action: str, filename: str) -> bool:
