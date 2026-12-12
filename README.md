@@ -106,7 +106,7 @@ flowchart LR
 │   └── tests/
 ├── docs/                         # slides, and proof that the coding agent uses Geniffy
 ├── demo/shop.py                  # a deliberately vulnerable shop in three releases
-├── frontend/                     # static showcase for Vercel
+├── frontend/                     # Next.js showcase for Vercel
 ├── backend/                      # showcase API for Render, runs the CLI's memory package
 └── .env.example                  # every key the CLI needs, no values
 ```
@@ -167,7 +167,13 @@ cd cli && pip install "pytest<9" pytest-asyncio pytest-cov pytest-mock && python
 
 1. **Render:** create a Blueprint from [render.yaml](render.yaml) and enter `GENIFFY_API_KEY`.
 2. **Vercel:** import the repository with `frontend` as the root directory. If Render gave the
-   service another address, change it in [vercel.json](frontend/vercel.json).
+   service another address, set it as `BACKEND_URL` before building.
+
+To work on the site, use Node.js 20.9 or newer. With the backend running on port 8000:
+
+```bash
+cd frontend && npm install && BACKEND_URL=http://127.0.0.1:8000 npm run dev
+```
 
 ## What existed before the Buildathon
 
