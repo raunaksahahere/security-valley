@@ -58,10 +58,13 @@ cleanup() { kill "${server_pid:-}" "${tunnel_pid:-}" 2>/dev/null || true; }
 trap cleanup EXIT INT TERM
 
 echo "Starting the model. Loading takes a minute or two."
-# An 8-bit cache halves the memory the context takes.
+# An 8-bit cache halves the memory the context takes. slots/ keeps the warmed cache on disk,
+# so scripts/warm-model.py can reload it in seconds after a restart instead of rebuilding it.
+# Reading a prompt uses every processor thread (-tb); answering uses the default.
+mkdir -p slots
 "./llama-$LLAMA_TAG/llama-server" -m "$MODEL.gguf" --host 127.0.0.1 --port "$PORT" \
-  -c "$CONTEXT" -np 1 --jinja -fa on -ctk q8_0 -ctv q8_0 \
-  --api-key-file api-key > server.log 2>&1 &
+  -c "$CONTEXT" -np 1 --jinja -fa on -ctk q8_0 -ctv q8_0 -tb "$(nproc)" \
+  --slot-save-path "$DIR/slots" --api-key-file api-key > server.log 2>&1 &
 server_pid=$!
 until curl -sf "http://127.0.0.1:$PORT/health" >/dev/null; do
   kill -0 "$server_pid" 2>/dev/null || { echo "The model stopped. See $DIR/server.log"; exit 1; }
