@@ -2,7 +2,6 @@
 
 import json
 import os
-import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -24,7 +23,8 @@ RECORDED = Path(__file__).parent
 def fake(tmp_path: Path, name: str, body: str) -> list[str]:
     """A program with the agent's name, since the name decides how its output is read."""
     program = tmp_path / name
-    program.write_text(f"#!{sys.executable}\nimport json, sys, time\n{body}\n")
+    # A #! line cannot hold a path with a space, so the fake uses the system's Python.
+    program.write_text(f"#!/usr/bin/env python3\nimport json, sys, time\n{body}\n")
     program.chmod(0o755)
     return [str(program)]
 
