@@ -17,7 +17,7 @@
   <a href="#the-problem">Problem</a> ·
   <a href="#how-geniffy-is-used">Geniffy</a> ·
   <a href="#run-it-locally">Run it</a> ·
-  <a href="#what-existed-before-the-buildathon">Earlier work</a>
+  <a href="#built-during-the-buildathon">Earlier work</a>
 </p>
 
 ---
@@ -138,15 +138,19 @@ will refuse it.
 securityvalley scan --target http://127.0.0.1:5001 --agent claude   # or codex
 ```
 
-The CLI first replays every remembered proof without an AI. Then it opens your own agent, in your
-terminal and signed in as you, with a task file that holds the scope and what is already known. When
-you exit the agent, the CLI replays each new proof and saves the findings. This needs no LLM key and
-no Docker.
+The CLI first replays every remembered proof without an AI. Then it gives your own agent a task
+file that holds the scope and what Geniffy already knows. When the agent finishes, the CLI replays
+each new proof, saves the findings that hold and rejects the rest. This needs no LLM key and no
+Docker.
 
-- Any other agent works as a command with `{prompt}` in it: `--agent "my-agent {prompt}"`.
-- `SECURITYVALLEY_AGENT` sets the default.
-- Claude Code runs only interactively, and asks before it runs commands as it always does. `-n`
-  works with Codex and custom commands.
+- **In the full-screen view:** Codex, and Claude Code when `ANTHROPIC_API_KEY` is set. The memory
+  replay, the agent's commands and each checked finding appear as they happen. Esc stops the agent,
+  and a message in the chat box continues its session.
+- **In its own window:** Claude Code signed in with a plan, any other agent given as a command with
+  `{prompt}` in it (`--agent "my-agent {prompt}"`), and every agent with `-n`. Exit the agent when
+  it is done and the results are saved.
+- `SECURITYVALLEY_AGENT` sets the default, and `SECURITYVALLEY_AGENT_MODEL` picks its model.
+- In the full-screen view Claude Code may only run `curl` as a shell command.
 - The agent runs on your computer, not in the Docker sandbox. Codex keeps its own sandbox, with
   network access on. Test only what you own or have permission to test.
 - The agent does not get the Geniffy key.
