@@ -10,7 +10,7 @@ class Securityvalley < Formula
   # For releases, update these:
   url "https://github.com/thevirtualvalley/securityvalley/releases/download/v0.1.0/securityvalley-0.1.0.tar.gz"
   sha256 "UPDATE_WITH_ACTUAL_SHA256"
-  license "MIT"
+  license "Apache-2.0"
 
   # For development from git:
   # head "https://github.com/thevirtualvalley/securityvalley.git", branch: "main"
