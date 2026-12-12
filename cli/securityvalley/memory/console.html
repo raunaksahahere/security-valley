@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asset memory</title>
+<style>
+:root{--ink:#111;--muted:#666;--line:#e4e4e1;--bg:#f7f7f4;--card:#fff;--red:#b42318;--green:#176b3a;--amber:#8a5a00;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root{--ink:#f1f1ee;--muted:#a3a39e;--line:#33332f;--bg:#141412;--card:#1d1d1a;--red:#ff8a7a;--green:#74d39b;--amber:#e9b949}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main,header{max-width:1080px;margin:0 auto;padding:24px}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between;padding-bottom:0}
+h1{font-size:26px;margin:0;overflow-wrap:anywhere}h2{font-size:17px;margin:0 0 12px}
+p{margin:0}.muted{color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;align-items:start}
+.stack{display:grid;gap:20px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
+button{font:inherit;font-weight:600;border:1px solid var(--ink);background:var(--ink);color:var(--card);border-radius:7px;padding:8px 14px;cursor:pointer}
+button.quiet{background:transparent;color:var(--ink);border-color:var(--line);font-weight:500;padding:5px 10px;font-size:13px}
+button.danger{background:transparent;color:var(--red);border-color:var(--red)}
+button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:2px solid #4a7dff;outline-offset:2px}
+input,textarea{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
+form{display:grid;gap:8px}label{font-weight:600;font-size:13px}
+.item{padding:14px 0;border-top:1px solid var(--line)}.item:first-child{border:0;padding-top:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.item h3{font-size:15px;margin:4px 0;overflow-wrap:anywhere}
+.status{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;border:1px solid currentColor}
+.open{color:var(--red)}.regressed{color:#fff;background:#b42318;border-color:#b42318}.fixed{color:var(--green)}.accepted_risk{color:var(--amber)}.false_positive{color:var(--muted)}
+code,pre{font-family:var(--mono);font-size:13px}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+ol{margin:8px 0;padding-left:20px;font-size:13px}summary{cursor:pointer;font-size:13px;color:var(--muted)}
+#notice{position:sticky;top:0;z-index:1;background:var(--ink);color:var(--card);padding:10px 24px;text-align:center}
+#notice:empty{display:none}
+@media(max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div id="notice" role="status" aria-live="polite"></div>
+<header>
+  <div><p class="muted">Security Valley remembers</p><h1 id="asset">Loading</h1><p id="summary" class="muted"></p></div>
+  <button id="retest">Re-test everything remembered</button>
+</header>
+<main class="grid">
+  <div class="stack">
+    <section><h2>Findings</h2><div id="findings"></div></section>
+    <section><h2>Dead ends</h2><p class="muted">Approaches the next assessment will skip.</p><div id="dead-ends"></div></section>
+    <section><details id="briefing-box"><summary>What the agent is told before a scan</summary><pre id="briefing"></pre></details></section>
+  </div>
+  <div class="stack">
+    <section><h2>Ask the memory</h2>
+      <form id="ask"><label for="question">Question</label><input id="question" required maxlength="2000" placeholder="What did we try on the login page?"><button>Ask</button></form>
+      <div id="answer"></div></section>
+    <section><h2>Team decisions</h2><div id="decisions"></div>
+      <form id="decide"><label for="decision">Add a decision</label><textarea id="decision" required maxlength="2000" rows="3" placeholder="The staging login has no rate limit on purpose until March."></textarea><button>Remember this</button></form></section>
+    <section><h2>Your data</h2>
+      <div class="stack"><button id="export" class="quiet">Download everything</button>
+      <form id="forget"><label for="confirm">To erase this memory, type the asset name</label><input id="confirm" required autocomplete="off"><button class="danger">Forget this asset</button></form></div></section>
+  </div>
+</main>
+<script nonce="{{nonce}}">
+const $ = id => document.getElementById(id);
+const token = location.hash.slice(1);
+// Remembered text can come from a hostile target, so it is only ever set as text.
+const el = (tag, text, className) => { const n = document.createElement(tag); if (text) n.textContent = text; if (className) n.className = className; return n; };
+const notify = text => { $('notice').textContent = text; };
+const label = status => status.replaceAll('_', ' ');
+
+async function api(path, body) {
+  const response = await fetch('/api/' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'X-Console-Token': token, 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'That input was not accepted.');
+  return data;
+}
+async function busy(button, message, work) {
+  button.disabled = true; notify(message);
+  try { notify(await work() || ''); } catch (error) { notify(error.message); } finally { button.disabled = false; }
+}
+function inlineForm(parent, title, value, submit) {
+  parent.querySelector('form')?.remove();
+  const form = el('form'), name = el('label', title), input = el('input'), button = el('button', 'Save');
+  input.required = true; input.maxLength = 500; input.value = value; name.append(input); form.append(name, button);
+  form.onsubmit = event => { event.preventDefault(); busy(button, 'Saving', async () => { const done = await submit(input.value); await load(); return done; }); };
+  parent.append(form); input.focus();
+}
+function findingItem(f) {
+  const item = el('div', '', 'item'), row = el('div', '', 'row'), actions = el('div', '', 'row');
+  row.append(el('span', label(f.status), 'status ' + f.status), el('span', f.severity, 'muted'), el('code', f.endpoint));
+  const history = el('details'), list = el('ol');
+  history.append(el('summary', `History (${f.history.length}), ${f.check ? 'can be re-tested automatically' : 'needs a scan to re-test'}`), list);
+  for (const e of f.history) list.append(el('li', `${e.at.slice(0, 10)}: ${label(e.status)}. ${e.note}`));
+  const choices = ['accepted_risk', 'false_positive'].includes(f.status) ? [['Reopen', 'open']] : [['Accept risk', 'accepted_risk'], ['False positive', 'false_positive']];
+  for (const [text, status] of choices) {
+    const button = el('button', text, 'quiet');
+    button.onclick = () => inlineForm(item, 'Reason', '', async note => { await api(`findings/${f.id}/status`, { status, note }); return 'Saved. The next assessment will know.'; });
+    actions.append(button);
+  }
+  item.append(row, el('h3', f.title), history, actions);
+  return item;
+}
+function memoryItem(m, kind) {
+  const item = el('div', '', 'item'), button = el('button', 'Correct', 'quiet');
+  button.onclick = () => inlineForm(item, 'What is right?', m.text, async text => { await api(`${kind}/${m.id}/correct`, { text }); return 'Corrected. The old version will not be used again.'; });
+  item.append(el('p', m.text), button);
+  return item;
+}
+const fill = (id, items, empty) => $(id).replaceChildren(...(items.length ? items : [el('p', empty, 'muted')]));
+
+async function load() {
+  const s = await api('state');
+  const active = s.findings.filter(f => ['open', 'regressed'].includes(f.status));
+  document.title = `${s.asset} memory`;
+  $('asset').textContent = s.asset;
+  $('summary').textContent = `${active.length} open of ${s.findings.length} findings, ${s.dead_ends.length} dead ends, ${s.decisions.length} decisions`;
+  $('retest').hidden = !s.can_retest;
+  const order = ['regressed', 'open', 'fixed', 'accepted_risk', 'false_positive'];
+  s.findings.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+  fill('findings', s.findings.map(findingItem), 'No findings yet. Run a scan and confirmed findings appear here.');
+  fill('dead-ends', s.dead_ends.map(d => { const i = el('div', '', 'item'); i.append(el('h3', d.area), el('p', `${d.attempted}. ${d.reason}.`), el('p', d.retry_when && `Retry when ${d.retry_when}.`, 'muted')); return i; }), 'None recorded yet.');
+  fill('decisions', s.decisions.map(d => memoryItem(d, 'decisions')), 'No decisions yet.');
+}
+$('retest').onclick = () => busy($('retest'), 'Replaying remembered proofs', async () => {
+  const results = await api('retest', {}); await load();
+  const count = outcome => results.filter(r => r.outcome === outcome).length;
+  return results.length ? `${count('vulnerable')} still vulnerable, ${count('not_reproduced')} fixed, ${count('inconclusive')} inconclusive, ${count('skipped')} skipped.` : 'Nothing to re-test yet.';
+});
+$('ask').onsubmit = event => { event.preventDefault(); busy(event.submitter, 'Reading memory', async () => {
+  const r = await api('ask', { text: $('question').value });
+  $('answer').replaceChildren(el('p', r.answer), ...r.memories.map(m => memoryItem(m, 'memories')));
+}); };
+$('decide').onsubmit = event => { event.preventDefault(); busy(event.submitter, 'Saving', async () => {
+  await api('decisions', { text: $('decision').value }); $('decision').value = ''; await load();
+  return 'Remembered. The next assessment will follow it.';
+}); };
+$('briefing-box').ontoggle = event => { if (event.target.open) api('briefing').then(r => { $('briefing').textContent = r.briefing || 'Nothing is known about this asset yet.'; }, e => notify(e.message)); };
+$('export').onclick = () => busy($('export'), 'Preparing', async () => {
+  const link = el('a'); link.href = URL.createObjectURL(new Blob([JSON.stringify(await api('export'), null, 2)], { type: 'application/json' }));
+  link.download = 'asset-memory.json'; link.click(); URL.revokeObjectURL(link.href); return 'Downloaded.';
+});
+$('forget').onsubmit = event => { event.preventDefault(); busy(event.submitter, 'Erasing', async () => {
+  await api('forget', { confirm: $('confirm').value }); $('confirm').value = ''; await load(); return 'Everything about this asset is forgotten.';
+}); };
+load().catch(error => { $('asset').textContent = 'Memory not available'; notify(error.message); });
+</script>
+</body>
+</html>

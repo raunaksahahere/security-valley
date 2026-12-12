@@ -1,0 +1,215 @@
+"""`securityvalley retest` and `securityvalley memory`: what a person can do with the memory."""
+
+import argparse
+import json
+from typing import TYPE_CHECKING, Any
+
+from rich.console import Console
+from rich.table import Table
+from rich.text import Text
+
+from .assets import asset_from_target
+from .replay import RetestResult, retest
+from .store import AssetMemory, MemoryUnavailableError
+
+
+if TYPE_CHECKING:
+    from .models import FindingStatus
+
+
+STATUS_STYLE: dict[str, str] = {
+    "open": "bold red",
+    "regressed": "bold white on red",
+    "fixed": "green",
+    "accepted_risk": "yellow",
+    "false_positive": "dim",
+}
+
+
+def add_memory_parsers(subparsers: Any) -> None:
+    target = argparse.ArgumentParser(add_help=False)
+    target.add_argument("-t", "--target", required=True, help="The asset whose memory to use.")
+
+    parser = subparsers.add_parser(
+        "retest",
+        parents=[target],
+        help="Replay every remembered proof against a web target, without an LLM",
+    )
+    parser.add_argument(
+        "-H", "--header", action="append", default=[], help="Request header, such as a session."
+    )
+    parser.add_argument(
+        "--allow-writes", action="store_true", help="Also replay requests that may change data."
+    )
+
+    memory = subparsers.add_parser("memory", help="See and control what is remembered")
+    actions = memory.add_subparsers(dest="memory_command", required=True)
+
+    def action(name: str, text: str) -> argparse.ArgumentParser:
+        added: argparse.ArgumentParser = actions.add_parser(name, parents=[target], help=text)
+        return added
+
+    action("show", "List remembered findings, dead ends and decisions")
+    action("ask", "Ask a question, answered only from memory").add_argument("text")
+    action("decide", "Save a team decision for later assessments").add_argument("text")
+    for name, text in (
+        ("accept", "Mark a finding as accepted risk"),
+        ("dismiss", "Mark a finding as a false positive"),
+        ("reopen", "Mark a finding as open again"),
+    ):
+        sub = action(name, text)
+        sub.add_argument("finding_id")
+        sub.add_argument("--reason", required=True)
+    correct = action("correct", "Correct a decision or a learned memory")
+    correct.add_argument("id", help="The id that 'memory show' or 'memory ask' printed")
+    correct.add_argument("text")
+    action("export", "Print everything remembered as JSON")
+    action("forget", "Erase everything remembered about an asset").add_argument(
+        "--yes", action="store_true", help="Confirm. This cannot be undone."
+    )
+    ui = action("ui", "Open the local memory console")
+    ui.add_argument("--port", type=int, default=7717)
+
+
+def _status(status: str) -> Text:
+    return Text(status.replace("_", " "), style=STATUS_STYLE[status])
+
+
+def print_recall(console: Console, memory: AssetMemory) -> None:
+    findings, dead_ends = memory.findings(), memory.dead_ends()
+    if not findings and not dead_ends:
+        console.print(
+            f"[cyan]Memory:[/] first assessment of {memory.asset.identity}.", highlight=False
+        )
+        return
+    active = sum(f.status in ("open", "regressed") for f in findings)
+    console.print(
+        f"[cyan]Memory:[/] recalled {len(findings)} findings ({active} open) and "
+        f"{len(dead_ends)} dead ends for {memory.asset.identity}.",
+        highlight=False,
+    )
+
+
+def _show(console: Console, memory: AssetMemory) -> None:
+    findings, dead_ends, decisions = memory.findings(), memory.dead_ends(), memory.decisions()
+    console.print(Text(f"What is remembered about {memory.asset.identity}", style="bold"))
+    if not (findings or dead_ends or decisions):
+        console.print("Nothing yet. Run a scan to start.")
+        return
+
+    table = Table("ID", "Status", "Severity", "Finding", "Last checked")
+    for finding in findings:
+        table.add_row(
+            finding.id,
+            _status(finding.status),
+            finding.severity,
+            Text(finding.title),
+            finding.history[-1].at[:10],
+        )
+    if findings:
+        console.print(table)
+    for d in dead_ends:
+        console.print(Text(f"Dead end: {d.area}: {d.attempted}. {d.reason}", style="dim"))
+    for decision in decisions:
+        console.print(Text(f"Decision {decision.id}: {decision.text}"))
+
+
+def _print_retest(console: Console, results: list[RetestResult]) -> None:
+    if not results:
+        console.print("Nothing is remembered about this asset, so there is nothing to re-test.")
+        return
+    table = Table("Finding", "Before", "Now", "Evidence")
+    for r in results:
+        table.add_row(
+            Text(f"{r.finding.id} {r.finding.title}"),
+            _status(r.before),
+            _status(r.after) if r.outcome in ("vulnerable", "not_reproduced") else r.outcome,
+            Text(r.evidence),
+        )
+    console.print(table)
+
+
+def _parse_headers(values: list[str]) -> dict[str, str]:
+    headers = {}
+    for value in values:
+        name, separator, content = value.partition(":")
+        if not separator or not name.strip():
+            raise ValueError("Headers look like 'Name: value'.")
+        headers[name.strip()] = content.strip()
+    return headers
+
+
+def _change_status(console: Console, memory: AssetMemory, args: argparse.Namespace) -> int:
+    statuses: dict[str, FindingStatus] = {
+        "accept": "accepted_risk",
+        "dismiss": "false_positive",
+        "reopen": "open",
+    }
+    finding = memory.finding(args.finding_id)
+    if finding is None:
+        console.print(f"No remembered finding has the id {args.finding_id}.")
+        return 1
+    memory.set_status(finding, statuses[args.memory_command], args.reason)
+    console.print(Text.assemble(f"{finding.title} is now ", _status(finding.status), "."))
+    return 0
+
+
+def _correct(console: Console, memory: AssetMemory, memory_id: str, text: str) -> int:
+    if memory_id.isdecimal():
+        memory.correct(int(memory_id), text)
+    elif memory.correct_decision(memory_id, text) is None:
+        console.print(f"Nothing remembered has the id {memory_id}.")
+        return 1
+    console.print("[green]Corrected.[/] The old version will not be used again.")
+    return 0
+
+
+def _run(console: Console, memory: AssetMemory, args: argparse.Namespace) -> int:
+    if args.command == "retest":
+        results = retest(
+            memory, headers=_parse_headers(args.header), allow_writes=args.allow_writes
+        )
+        _print_retest(console, results)
+        return 2 if any(r.outcome == "vulnerable" for r in results) else 0
+
+    name = args.memory_command
+    if name == "show":
+        _show(console, memory)
+    elif name == "ask":
+        result = memory.ask(args.text)
+        console.print(Text(result["answer"]))
+        for m in result["memories"]:
+            console.print(Text(f"  {m['id']}  {m['text']}", style="dim"))
+    elif name == "decide":
+        decision = memory.decide(args.text)
+        console.print(f"[green]Remembered[/] as {decision.id}.", highlight=False)
+    elif name in ("accept", "dismiss", "reopen"):
+        return _change_status(console, memory, args)
+    elif name == "correct":
+        return _correct(console, memory, args.id, args.text)
+    elif name == "export":
+        print(json.dumps(memory.export(), indent=2, ensure_ascii=False))  # noqa: T201
+    elif name == "forget":
+        if not args.yes:
+            console.print(f"This erases everything about {memory.asset.identity}. Pass --yes.")
+            return 1
+        memory.forget()
+        console.print(f"Forgot everything about {memory.asset.identity}.", highlight=False)
+    elif name == "ui":
+        from .console import serve
+
+        serve(memory, args.port)
+    return 0
+
+
+def run_memory_command(args: argparse.Namespace) -> int:
+    from securityvalley.interface.utils import infer_target_type
+
+    console = Console()
+    try:
+        run = "retest" if args.command == "retest" else "console"
+        memory = AssetMemory(asset_from_target(*infer_target_type(args.target)), run=run)
+        return _run(console, memory, args)
+    except (MemoryUnavailableError, ValueError) as e:
+        console.print(Text(str(e), style="bold red"))
+        return 1

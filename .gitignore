@@ -35,3 +35,9 @@ Thumbs.db
 
 # Build artifacts
 *.log
+
+# Test and scan output
+htmlcov/
+coverage.xml
+.coverage
+securityvalley_runs/

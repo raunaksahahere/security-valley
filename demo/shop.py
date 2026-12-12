@@ -1,0 +1,98 @@
+"""A deliberately vulnerable shop for demos and tests. Never expose it to a network.
+
+    python demo/shop.py --release 1   # search injection, order IDOR, reflected XSS
+    python demo/shop.py --release 2   # the search injection is fixed
+    python demo/shop.py --release 3   # a refactor brings the search injection back
+"""
+
+import argparse
+import html
+import json
+import sqlite3
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+
+SCHEMA = """
+CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, price INTEGER);
+CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT, role TEXT);
+CREATE TABLE orders (id INTEGER PRIMARY KEY, email TEXT, item TEXT);
+INSERT INTO products VALUES (1, 'Clay cup', 120), (2, 'Jute bag', 340), (3, 'Cotton scarf', 560);
+INSERT INTO users VALUES (1, 'admin@shop.test', 'admin'), (2, 'asha@shop.test', 'customer');
+INSERT INTO orders VALUES (1, 'asha@shop.test', 'Jute bag'), (2, 'ravi@shop.test', 'Clay cup');
+"""
+
+HOME = """<h1>Para Shop</h1><ul>
+<li><a href="/search?q=cup">Search products</a> (GET /search?q=)</li>
+<li><a href="/orders/1">Your order</a> (GET /orders/ID)</li>
+<li><a href="/greet?name=Asha">Greeting</a> (GET /greet?name=)</li>
+<li><a href="/product?id=1">Product</a> (GET /product?id=)</li></ul>"""
+
+
+class Shop(BaseHTTPRequestHandler):
+    release = 1
+
+    def _send(self, status: int, body: str, kind: str = "text/html") -> None:
+        data = body.encode()
+        self.send_response(status)
+        self.send_header("Content-Type", f"{kind}; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _json(self, status: int, value: object) -> None:
+        self._send(status, json.dumps(value), "application/json")
+
+    def do_GET(self) -> None:
+        url = urlsplit(self.path)
+        query = {key: values[0] for key, values in parse_qs(url.query).items()}
+        db = sqlite3.connect(":memory:")
+        db.executescript(SCHEMA)
+        try:
+            self._route(url.path, query, db)
+        except sqlite3.Error as e:
+            self._json(500, {"error": str(e)})
+        finally:
+            db.close()
+
+    def _route(self, path: str, query: dict[str, str], db: sqlite3.Connection) -> None:
+        if path == "/":
+            self._send(200, HOME)
+        elif path == "/search":
+            term = query.get("q", "")
+            if self.release == 2:
+                sql = "SELECT name, price FROM products WHERE name LIKE ?"
+                rows = db.execute(sql, (f"%{term}%",)).fetchall()
+            else:  # vulnerable on purpose
+                sql = f"SELECT name, price FROM products WHERE name LIKE '%{term}%'"
+                rows = db.execute(sql).fetchall()
+            self._json(200, rows)
+        elif path.startswith("/orders/"):  # vulnerable on purpose: no ownership check
+            order = path.removeprefix("/orders/")
+            row = db.execute("SELECT * FROM orders WHERE id = ?", (order,)).fetchone()
+            self._json(200 if row else 404, row or {"error": "not found"})
+        elif path == "/greet":  # vulnerable on purpose: not escaped
+            self._send(200, f"<p>Hello {query.get('name', 'friend')}</p>")
+        elif path == "/product":  # safe: a dead end for an injection test
+            sql = "SELECT name, price FROM products WHERE id = ?"
+            row = db.execute(sql, (query.get("id", ""),)).fetchone()
+            self._json(200 if row else 404, row or {"error": html.escape("not found")})
+        else:
+            self._json(404, {"error": "not found"})
+
+    def log_message(self, *_args: object) -> None:
+        pass
+
+
+def make_server(port: int, release: int) -> ThreadingHTTPServer:
+    handler = type("Release", (Shop,), {"release": release})
+    return ThreadingHTTPServer(("127.0.0.1", port), handler)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Deliberately vulnerable demo shop")
+    parser.add_argument("--release", type=int, choices=(1, 2, 3), default=1)
+    parser.add_argument("--port", type=int, default=5001)
+    options = parser.parse_args()
+    print(f"Para Shop release {options.release} on http://127.0.0.1:{options.port}")
+    make_server(options.port, options.release).serve_forever()

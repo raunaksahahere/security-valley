@@ -36,7 +36,8 @@ include = [
   "README.md",
   "securityvalley/**/*.jinja",
   "securityvalley/**/*.xml",
-  "securityvalley/**/*.tcss"
+  "securityvalley/**/*.tcss",
+  "securityvalley/**/*.html"
 ]
 
 [tool.poetry.scripts]
@@ -59,6 +60,8 @@ docker = "^7.1.0"
 gql = {extras = ["requests"], version = "^3.5.3"}
 textual = "^4.0.0"
 xmltodict = "^0.13.0"
+geniffy = "^0.7.0"
+httpx = ">=0.25,<1"
 pyte = "^0.8.1"
 requests = "^2.32.0"
 libtmux = "^0.46.2"
@@ -318,7 +321,8 @@ minversion = "6.0"
 addopts = [
     "--strict-markers",
     "--strict-config",
-    "--cov=securityvalley",
+    "--cov=securityvalley/memory",
+    "--cov=securityvalley/tools/asset_memory",
     "--cov-report=term-missing",
     "--cov-report=html",
     "--cov-report=xml",
@@ -331,7 +335,7 @@ python_classes = ["Test*"]
 asyncio_mode = "auto"
 
 [tool.coverage.run]
-source = ["securityvalley"]
+source = ["securityvalley/memory", "securityvalley/tools/asset_memory"]
 omit = [
     "*/tests/*",
     "*/migrations/*",
