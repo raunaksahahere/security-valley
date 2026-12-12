@@ -1,7 +1,9 @@
+import asyncio
 from typing import Any
 
 from securityvalley.agents.base_agent import BaseAgent
 from securityvalley.llm.config import LLMConfig
+from securityvalley.memory import get_memory_session
 
 
 class SecurityValleyAgent(BaseAgent):
@@ -85,5 +87,12 @@ class SecurityValleyAgent(BaseAgent):
 
         if user_instructions:
             task_description += f"\n\nSpecial instructions: {user_instructions}"
+
+        session = get_memory_session()
+        if session:
+            # Recall before acting. If Geniffy does not answer, the scan stops here rather
+            # than quietly repeating work the team already paid for.
+            recalled = await asyncio.to_thread(session.prompt_block, task_description)
+            task_description += f"\n\n{recalled}"
 
         return await self.agent_loop(task=task_description)

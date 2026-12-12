@@ -22,6 +22,15 @@ DO NOT USE:
       <parameter name="severity" type="string" required="true">
         <description>Severity level: critical, high, medium, low, or info</description>
       </parameter>
+      <parameter name="category" type="string" required="false">
+        <description>Vulnerability type as one stable word, such as sql_injection, idor, xss or ssrf. Always give it: it is how a later assessment recognises the same finding.</description>
+      </parameter>
+      <parameter name="endpoint" type="string" required="false">
+        <description>Method and full URL without the payload, such as "GET https://shop.example/search". Always give it for web findings.</description>
+      </parameter>
+      <parameter name="replay_check" type="dict" required="false">
+        <description>One harmless HTTP request that proves the finding, as JSON, so later assessments can re-test it automatically. Keys: method (default GET), path (relative to the target, with the payload URL-encoded), headers, body, expect_status, expect_contains (text that appears ONLY while the vulnerability exists, never text a fixed page would also return), needs_auth (true if it needs a session). Run it once before you report. Never put credentials in it. Example: {"path": "/search?q=%27%20OR%201%3D1--", "expect_contains": "admin@shop.example"}</description>
+      </parameter>
     </parameters>
     <returns type="Dict[str, Any]">
       <description>Response containing success status and message</description>

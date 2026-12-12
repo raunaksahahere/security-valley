@@ -39,6 +39,8 @@ from securityvalley.interface.utils import (
     process_pull_line,
     validate_llm_response,
 )
+from securityvalley.memory import MemoryUnavailableError, open_memory_session, set_memory_session
+from securityvalley.memory.commands import add_memory_parsers, print_recall, run_memory_command
 from securityvalley.runtime.docker_runtime import SECURITYVALLEY_IMAGE
 from securityvalley.telemetry.tracer import get_global_tracer
 
@@ -326,6 +328,13 @@ Examples:
         action="store_true",
         help="Run in non-interactive mode (no TUI, exits on completion).",
     )
+    scan_parser.add_argument(
+        "--no-memory",
+        action="store_true",
+        help="Start from zero: neither read nor write asset memory. For comparing runs.",
+    )
+
+    add_memory_parsers(subparsers)
 
     # For backward compatibility, also allow the old syntax without subcommand
     parser.add_argument(
@@ -515,16 +524,34 @@ def pull_docker_image() -> None:
     console.print()
 
 
+def open_scan_memory(args: argparse.Namespace) -> None:
+    """Recall the assets before any work starts, so a broken setup fails here and not mid-scan."""
+    console = Console()
+    if getattr(args, "no_memory", False):
+        console.print("[yellow]Asset memory is off. This scan starts from zero.[/]")
+        return
+    try:
+        session = open_memory_session(args.targets_info, run=args.run_name)
+        for memory in session.memories:
+            print_recall(console, memory)
+    except MemoryUnavailableError as e:
+        console.print(f"[bold red]Asset memory is not available:[/] {e}", highlight=False)
+        console.print("Fix it, or pass --no-memory to start from zero.")
+        sys.exit(1)
+    set_memory_session(session)
+
+
 def run_scan(args: argparse.Namespace) -> None:
     """Run the scan command (original main functionality)."""
+    if not args.run_name:
+        args.run_name = generate_run_name(args.targets_info)
+    open_scan_memory(args)
+
     check_docker_installed()
     pull_docker_image()
 
     validate_environment()
     asyncio.run(warm_up_llm())
-
-    if not args.run_name:
-        args.run_name = generate_run_name(args.targets_info)
 
     for target_info in args.targets_info:
         if target_info["type"] == "repository":
@@ -575,6 +602,9 @@ def main() -> None:
         from securityvalley.auth.commands import cmd_status
 
         sys.exit(cmd_status())
+
+    elif args.command in ("memory", "retest"):
+        sys.exit(run_memory_command(args))
 
     elif args.command == "scan":
         run_scan(args)

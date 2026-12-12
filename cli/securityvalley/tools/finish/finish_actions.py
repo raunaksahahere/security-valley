@@ -1,5 +1,6 @@
 from typing import Any
 
+from securityvalley.memory import MemoryUnavailableError, get_memory_session
 from securityvalley.tools.registry import register_tool
 
 
@@ -105,6 +106,19 @@ def _check_active_agents(agent_state: Any = None) -> dict[str, Any] | None:
     return None
 
 
+def _save_handoff(content: str) -> dict[str, Any]:
+    """Leave the next assessment a summary of this one."""
+    session = get_memory_session()
+    if session is None:
+        return {}
+    try:
+        for memory in session.memories:
+            memory.save_handoff(content)
+    except MemoryUnavailableError as e:
+        return {"memory": f"Handoff not saved to asset memory: {e}"}
+    return {"memory": "Handoff saved for the next assessment"}
+
+
 def _finalize_with_tracer(content: str, success: bool) -> dict[str, Any]:
     try:
         from securityvalley.telemetry.tracer import get_global_tracer
@@ -123,6 +137,7 @@ def _finalize_with_tracer(content: str, success: bool) -> dict[str, Any]:
                 if success
                 else "Scan completed with errors",
                 "vulnerabilities_found": len(tracer.vulnerability_reports),
+                **_save_handoff(content),
             }
 
         import logging
