@@ -22,7 +22,8 @@ for tool in curl sha256sum tar openssl; do
 done
 [ "$(uname -m)" = x86_64 ] || { echo "This script is for x86-64 computers."; exit 1; }
 if [ "${SV_GPU:-}" = vulkan ]; then
-  ldconfig -p | grep -q libvulkan.so.1 || { echo "Please install Vulkan first: sudo apt install libvulkan1 mesa-vulkan-drivers"; exit 1; }
+  # ldconfig is not on a normal user's PATH on Debian, and grep -q would fail it under pipefail
+  [[ $(PATH=$PATH:/usr/sbin:/sbin ldconfig -p) == *libvulkan.so.1* ]] || { echo "Please install Vulkan first: sudo apt install libvulkan1 mesa-vulkan-drivers"; exit 1; }
   BUILD=vulkan BUILD_SHA=$LLAMA_VULKAN_SHA GPU_ARGS=(-ngl 99)
 else
   BUILD=x64 BUILD_SHA=$LLAMA_SHA GPU_ARGS=()
