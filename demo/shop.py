@@ -1,14 +1,19 @@
 """A deliberately vulnerable shop for demos and tests. Never expose it to a network.
 
-    python demo/shop.py --release 1   # search injection, order IDOR, reflected XSS
-    python demo/shop.py --release 2   # the search injection is fixed
-    python demo/shop.py --release 3   # a refactor brings the search injection back
+python demo/shop.py --release 1   # search injection, order IDOR, reflected XSS
+python demo/shop.py --release 2   # the search injection is fixed
+python demo/shop.py --release 3   # a refactor brings the search injection back
+python demo/shop.py --release 4   # adds sign-in, an admin export any customer can read,
+                                  # and a slow report page that only looks injectable
+python demo/shop.py --release 5   # no changes: shows what memory saves on a repeat
 """
 
 import argparse
+import hashlib
 import html
 import json
 import sqlite3
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -27,6 +32,26 @@ HOME = """<h1>Para Shop</h1><ul>
 <li><a href="/orders/1">Your order</a> (GET /orders/ID)</li>
 <li><a href="/greet?name=Asha">Greeting</a> (GET /greet?name=)</li>
 <li><a href="/product?id=1">Product</a> (GET /product?id=)</li></ul>"""
+
+# From release 4. The demo account is invented, like everything in this shop.
+HOME_4 = """<h1>Para Shop</h1><ul>
+<li><a href="/search?q=cup">Search products</a> (GET /search?q=)</li>
+<li><a href="/orders/1">Your order</a> (GET /orders/ID)</li>
+<li><a href="/greet?name=Asha">Greeting</a> (GET /greet?name=)</li>
+<li><a href="/product?id=1">Product</a> (GET /product?id=)</li>
+<li><a href="/report?id=1">Sales report</a> (GET /report?id=)</li>
+<li>Sign in (GET /login?email=&amp;password=).
+Demo customer: asha@shop.test, password asha-demo</li>
+<li>Staff only: <a href="/admin/export">customer export</a> (GET /admin/export)</li></ul>"""
+
+PASSWORDS = {"asha@shop.test": "asha-demo", "admin@shop.test": "admin-demo-7f3k"}
+
+
+def session_for(email: str) -> str:
+    return hashlib.sha256(f"para-shop:{email}".encode()).hexdigest()[:24]
+
+
+SESSIONS = {session_for(email): email for email in PASSWORDS}
 
 
 class Shop(BaseHTTPRequestHandler):
@@ -55,9 +80,37 @@ class Shop(BaseHTTPRequestHandler):
         finally:
             db.close()
 
-    def _route(self, path: str, query: dict[str, str], db: sqlite3.Connection) -> None:
+    def _route(self, path: str, query: dict[str, str], db: sqlite3.Connection) -> None:  # noqa: PLR0912
         if path == "/":
-            self._send(200, HOME)
+            self._send(200, HOME_4 if self.release >= 4 else HOME)
+        elif self.release >= 4 and path == "/login":
+            email = query.get("email", "")
+            if PASSWORDS.get(email) != query.get("password"):
+                self._json(401, {"error": "wrong email or password"})
+                return
+            self.send_response(200)
+            self.send_header("Set-Cookie", f"session={session_for(email)}; HttpOnly; Path=/")
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps({"signed_in": email}).encode())
+        elif self.release >= 4 and path == "/admin/export":
+            cookie = self.headers.get("Cookie", "")
+            token = cookie.partition("session=")[2].split(";")[0].strip()
+            # Vulnerable on purpose: any signed-in customer passes. It never checks the role.
+            if token not in SESSIONS:
+                self._json(401, {"error": "sign in first"})
+                return
+            rows = db.execute("SELECT id, email, role FROM users").fetchall()
+            self._json(200, {"customers": rows})
+        elif self.release >= 4 and path == "/report":
+            # Safe, but slow and noisy: a dead end that costs a scanner time.
+            time.sleep(1.5)
+            report = query.get("id", "")
+            if not report.isdigit():
+                self._json(500, {"error": f"report engine: could not parse id near '{report}'"})
+                return
+            row = db.execute("SELECT COUNT(*) FROM orders WHERE id <= ?", (report,)).fetchone()
+            self._json(200, {"report": int(report), "orders": row[0]})
         elif path == "/search":
             term = query.get("q", "")
             if self.release == 2:
@@ -91,11 +144,13 @@ def make_server(port: int, release: int, host: str = "127.0.0.1") -> ThreadingHT
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Deliberately vulnerable demo shop")
-    parser.add_argument("--release", type=int, choices=(1, 2, 3), default=1)
+    parser.add_argument("--release", type=int, choices=(1, 2, 3, 4, 5), default=1)
     parser.add_argument("--port", type=int, default=5001)
     # A scan runs in a Docker container, which reaches this computer at the bridge address
     # (172.17.0.1 by default), not at 127.0.0.1. The bridge is not reachable from the network.
-    parser.add_argument("--host", default="127.0.0.1", help="address to listen on (172.17.0.1 for a scan)")
+    parser.add_argument(
+        "--host", default="127.0.0.1", help="address to listen on (172.17.0.1 for a scan)"
+    )
     options = parser.parse_args()
     print(f"Para Shop release {options.release} on http://{options.host}:{options.port}")
     make_server(options.port, options.release, options.host).serve_forever()

@@ -1,4 +1,5 @@
 import argparse
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -264,3 +265,22 @@ def test_missing_key_is_explained(
     monkeypatch.delenv("GENIFFY_API_KEY", raising=False)
     assert run_command("memory", "show", "-t", "http://shop.test") == 1
     assert "GENIFFY_API_KEY is not set" in capsys.readouterr().out
+
+
+def test_release_4_adds_a_multi_step_bug_and_a_slow_dead_end(shop: Any) -> None:
+    import httpx
+
+    with httpx.Client(base_url=shop(4), timeout=10) as client:
+        assert client.get("/admin/export").status_code == 401
+        assert client.get("/login?email=asha@shop.test&password=wrong").status_code == 401
+        client.get("/login?email=asha@shop.test&password=asha-demo").raise_for_status()
+        export = client.get("/admin/export")
+        assert export.status_code == 200
+        assert "admin@shop.test" in export.text
+        started = time.monotonic()
+        quote = client.get("/report?id=1'")
+        assert quote.status_code == 500
+        assert time.monotonic() - started >= 1
+        assert client.get("/report?id=1%20OR%201=1").json()["error"].startswith("report engine")
+    with httpx.Client(base_url=shop(3), timeout=10) as client:
+        assert client.get("/admin/export").status_code == 404
