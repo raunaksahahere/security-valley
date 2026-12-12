@@ -124,10 +124,9 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install ./cli
 ```
 
-`.env.example` is set up for [Groq](https://console.groq.com/keys): put the key in `LLM_API_KEY`.
-Every scan request carries about 21,000 tokens of instructions, so the account needs a limit well
-above that per minute. Any other [LiteLLM](https://docs.litellm.ai/docs/providers) model name works
-in `SECURITYVALLEY_LLM` with that provider's key.
+`SECURITYVALLEY_LLM` takes any [LiteLLM](https://docs.litellm.ai/docs/providers) model name. Every
+scan request carries about 21,000 tokens of instructions, so free plans with a low limit per minute
+will refuse it.
 
 Try it on the demo shop. Run the shop in a second terminal, and stop it and start
 `--release 2`, then `--release 3`, between re-tests.
