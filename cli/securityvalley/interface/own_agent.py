@@ -67,7 +67,7 @@ Something you tried that did not work:
 {{"type": "dead_end", "area": "GET /product", "attempted": "...", "reason": "...", \
 "retry_when": "..."}}
 
-A remembered finding you tested again (this is what "record_retest" means below):
+A remembered finding you tested again:
 {{"type": "retest", "finding_id": "...", "still_vulnerable": true, "evidence": "..."}}
 
 ## What is already known
@@ -164,7 +164,12 @@ def build_task(
         targets="\n".join(targets),
         instruction=f"\n## Request from the person\n\n{instruction}\n" if instruction else "",
         results=RESULTS,
-        memory=session.prompt_block("Security assessment") if session else "Memory is off.",
+        # The briefing is written for the built-in agent's tools. Here a line in the file does it.
+        memory=session.prompt_block("Security assessment").replace(
+            "call record_retest with the result", "write a retest line"
+        )
+        if session
+        else "Memory is off.",
     )
 
 

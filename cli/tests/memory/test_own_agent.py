@@ -2,6 +2,7 @@
 
 import json
 import os
+import shlex
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -48,7 +49,10 @@ def scan(
         memory = remember(url, name)
         target = {"type": "web_application", "details": {"target_url": url}, "original": url}
         code = scan_with_own_agent(
-            f"{sys.executable} {script} {{prompt}}", [target], name, MemorySession([memory])
+            f"{shlex.quote(sys.executable)} {shlex.quote(str(script))} {{prompt}}",
+            [target],
+            name,
+            MemorySession([memory]),
         )
         return code, memory, tmp_path / "securityvalley_runs" / name
 

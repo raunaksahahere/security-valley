@@ -114,6 +114,7 @@ class OwnAgentRun:
     session: MemorySession | None = None
     env: dict[str, str] = field(default_factory=dict)
     resume: Callable[[str, str], list[str]] | None = None
+    write_task: Callable[[], None] | None = None
     name: str = "Agent"
     task: str = "Security assessment"
 
@@ -142,6 +143,9 @@ class OwnAgentRun:
     def start(self) -> None:
         self.tracer.log_agent_creation(AGENT_ID, self.name, self.task)
         self.replay_memory()
+        # After the replay, so the agent is told what is true now.
+        if self.write_task:
+            self.write_task()
         with self._lock:
             self._launch(self.command)
 
@@ -298,7 +302,8 @@ class OwnAgentRun:
 
 def shows_in_ui(agent: str) -> bool:
     """Whether this agent can stream to the full-screen UI. Others open in their own window."""
-    from securityvalley.interface.own_agent import AgentError, stream_command
+    from securityvalley.interface.agent_events import stream_command
+    from securityvalley.interface.own_agent import AgentError
 
     try:
         stream_command(agent, [])
@@ -312,28 +317,27 @@ def own_agent_run(args: Any, tracer: Tracer) -> OwnAgentRun:
     from functools import partial
 
     from securityvalley.interface import own_agent
-    from securityvalley.interface.agent_events import stream_agent
+    from securityvalley.interface.agent_events import (
+        resume_command,
+        stream_agent,
+        stream_command,
+    )
     from securityvalley.memory import get_memory_session
 
     session = get_memory_session()
-    run_dir = Path("securityvalley_runs") / args.run_name
+    run_dir = Path("securityvalley_runs").absolute() / args.run_name
     if (run_dir / own_agent.RESULTS).exists():
         raise own_agent.AgentError(
             f"{run_dir / own_agent.RESULTS} already exists. Choose another --run-name."
         )
-    code_dirs = [
-        path
-        for target in args.targets_info
-        if (
-            path := target["details"].get("cloned_repo_path")
-            or target["details"].get("target_path")
-        )
-    ]
-    command = own_agent.stream_command(args.agent, code_dirs)
+    sources = own_agent.code_dirs(args.targets_info)
+    command = stream_command(args.agent, sources)
     run_dir.mkdir(parents=True, exist_ok=True)
-    (run_dir / "task.md").write_text(
-        own_agent.build_task(args.targets_info, session, args.instruction), encoding="utf-8"
-    )
+
+    def write_task() -> None:
+        task = own_agent.build_task(args.targets_info, session, args.instruction)
+        (run_dir / "task.md").write_text(task, encoding="utf-8")
+
     return OwnAgentRun(
         tracer=tracer,
         command=command,
@@ -342,7 +346,8 @@ def own_agent_run(args: Any, tracer: Tracer) -> OwnAgentRun:
         collect=own_agent.collect,
         session=session,
         env=own_agent.agent_env(),
-        resume=partial(own_agent.resume_command, args.agent),
+        resume=partial(resume_command, args.agent, sources=sources),
+        write_task=write_task,
         name=agent_name(args.agent),
         task="Security assessment of " + ", ".join(t["original"] for t in args.targets_info),
     )

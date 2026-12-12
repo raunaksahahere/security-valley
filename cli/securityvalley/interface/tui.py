@@ -758,7 +758,8 @@ class SecurityValleyTUIApp(App):  # type: ignore[misc]
             {
                 "type": "tool",
                 "timestamp": tool_data["timestamp"],
-                "id": f"tool_{exec_id}",
+                # With the status, so the row is drawn again when the tool finishes.
+                "id": f"tool_{exec_id}_{tool_data.get('status')}",
                 "data": tool_data,
             }
             for exec_id, tool_data in self.tracer.tool_executions.items()
