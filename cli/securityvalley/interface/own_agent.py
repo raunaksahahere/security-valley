@@ -6,6 +6,7 @@ checks and saves what the agent wrote. The agent never gets the Geniffy key.
 
 import json
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -165,8 +166,10 @@ def build_task(
         instruction=f"\n## Request from the person\n\n{instruction}\n" if instruction else "",
         results=RESULTS,
         # The briefing is written for the built-in agent's tools. Here a line in the file does it.
-        memory=session.prompt_block("Security assessment").replace(
-            "call record_retest with the result", "write a retest line"
+        memory=re.sub(
+            r"call record_retest\s+with the result",
+            "write a retest line",
+            session.prompt_block("Security assessment"),
         )
         if session
         else "Memory is off.",
