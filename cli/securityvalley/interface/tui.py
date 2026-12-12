@@ -31,6 +31,7 @@ from textual.widgets import Button, Label, Static, TextArea, Tree
 from textual.widgets.tree import TreeNode
 
 from securityvalley.agents.SecurityValleyAgent import SecurityValleyAgent
+from securityvalley.interface.agent_bridge import AGENT_ID, OwnAgentRun, own_agent_run
 from securityvalley.llm.config import LLMConfig
 from securityvalley.telemetry.tracer import Tracer, set_global_tracer
 
@@ -291,6 +292,8 @@ class SecurityValleyTUIApp(App):  # type: ignore[misc]
         self._scan_thread: threading.Thread | None = None
         self._scan_stop_event = threading.Event()
         self._scan_completed = threading.Event()
+        # Set when the person's own coding agent does the testing (scan --agent).
+        self._own_run: OwnAgentRun | None = None
 
         self._action_verbs = [
             "Generating",
@@ -755,7 +758,8 @@ class SecurityValleyTUIApp(App):  # type: ignore[misc]
             {
                 "type": "tool",
                 "timestamp": tool_data["timestamp"],
-                "id": f"tool_{exec_id}",
+                # With the status, so the row is drawn again when the tool finishes.
+                "id": f"tool_{exec_id}_{tool_data.get('status')}",
                 "data": tool_data,
             }
             for exec_id, tool_data in self.tracer.tool_executions.items()
@@ -779,6 +783,10 @@ class SecurityValleyTUIApp(App):  # type: ignore[misc]
         self._update_agent_status_display()
 
     def _start_scan_thread(self) -> None:
+        if getattr(self.args, "agent", None):
+            self._start_own_agent()
+            return
+
         def scan_target() -> None:
             try:
                 loop = asyncio.new_event_loop()
@@ -808,6 +816,16 @@ class SecurityValleyTUIApp(App):  # type: ignore[misc]
 
         self._scan_thread = threading.Thread(target=scan_target, daemon=True)
         self._scan_thread.start()
+
+    def _start_own_agent(self) -> None:
+        try:
+            self._own_run = own_agent_run(self.args, self.tracer)
+            self._own_run.start()
+        except Exception as e:
+            logging.exception("The agent could not be started")
+            self.tracer.log_agent_creation(AGENT_ID, "Agent", "Security assessment")
+            self.tracer.update_agent_status(AGENT_ID, "failed", str(e))
+            self._scan_completed.set()
 
     def _add_agent_node(self, agent_data: dict[str, Any]) -> None:
         if len(self.screen_stack) > 1 or self.show_splash:
@@ -994,6 +1012,8 @@ class SecurityValleyTUIApp(App):  # type: ignore[misc]
             "scan_start_info": "Scan",
             "subagent_start_info": "Subagent",
             "llm_error_details": "LLM Error",
+            "memory_replay": "Memory",
+            "create_vulnerability_report": "Vulnerability",
         }
         display_name = display_names.get(tool_name, tool_name)
 
@@ -1007,6 +1027,8 @@ class SecurityValleyTUIApp(App):  # type: ignore[misc]
             "notes_action": "action",
             "thinking_action": "thought",
             "reporting_action": "action",
+            "memory_replay": "target",
+            "create_vulnerability_report": "title",
         }
 
         # Get the primary argument value
@@ -1057,6 +1079,13 @@ class SecurityValleyTUIApp(App):  # type: ignore[misc]
                 role="user",
                 agent_id=self.selected_agent_id,
             )
+
+        if self._own_run is not None:
+            self._own_run.send(message)
+            self._displayed_events.clear()
+            self._update_chat_view()
+            self.call_after_refresh(self._focus_chat_input)
+            return
 
         try:
             from securityvalley.tools.agents_graph.agents_graph_actions import send_user_message_to_agent
@@ -1165,6 +1194,10 @@ class SecurityValleyTUIApp(App):  # type: ignore[misc]
     def action_confirm_stop_agent(self, agent_id: str) -> None:
         self.pop_screen()
 
+        if self._own_run is not None:
+            self._own_run.stop()
+            return
+
         try:
             from securityvalley.tools.agents_graph.agents_graph_actions import stop_agent
 
@@ -1185,6 +1218,11 @@ class SecurityValleyTUIApp(App):  # type: ignore[misc]
     def action_custom_quit(self) -> None:
         for agent_id in list(self._agent_verb_timers.keys()):
             self._stop_agent_verb_timer(agent_id)
+
+        if self._own_run is not None:
+            # Stop the agent and wait for it, so what it reported is checked and saved.
+            self._own_run.stop()
+            self._own_run.wait(timeout=10.0)
 
         if self._scan_thread and self._scan_thread.is_alive():
             self._scan_stop_event.set()

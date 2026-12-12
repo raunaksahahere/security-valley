@@ -1,0 +1,8 @@
+{"type": "system", "subtype": "init", "session_id": "dc23189b-39e7-485f-bda3-2d595230e7e0", "model": "claude-haiku-5-5"}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_01DLTLRXo3LU83XBeAw1jRzn", "name": "Bash", "input": {"command": "echo hello-sv", "description": "Print hello-sv"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"tool_use_id": "toolu_01DLTLRXo3LU83XBeAw1jRzn", "type": "tool_result", "content": "hello-sv", "is_error": false}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_01HwsJUkHKAqDLjt1YakaJWR", "name": "Bash", "input": {"command": "ls /nonexistent-sv", "description": "List nonexistent directory to test error"}}]}}
+{"type": "rate_limit_event"}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "Exit code 2\nls: cannot access '/nonexistent-sv': No such file or directory", "is_error": true, "tool_use_id": "toolu_01HwsJUkHKAqDLjt1YakaJWR"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "The `echo` printed `hello-sv`, and `ls /nonexistent-sv` failed with \"No such file or directory\" (exit code 2), as expected."}]}}
+{"type": "result", "subtype": "success", "is_error": false, "result": "The `echo` printed `hello-sv`, and `ls /nonexistent-sv` failed with \"No such file or directory\" (exit code 2), as expected.", "total_cost_usd": 0.00199798, "usage": {"input_tokens": 4, "cache_creation_input_tokens": 8099, "cache_read_input_tokens": 26878, "output_tokens": 218}}

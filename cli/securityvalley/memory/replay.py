@@ -67,6 +67,12 @@ def run_check(
     return "not_reproduced", f"{seen} and the original proof no longer matches."
 
 
+def proof_holds(check: ReplayCheck, base_url: str) -> tuple[Outcome, str]:
+    """Replay one new proof before it is trusted."""
+    with httpx.Client(timeout=15.0) as client:
+        return run_check(check, base_url, client, {})
+
+
 def retest(
     memory: AssetMemory,
     *,

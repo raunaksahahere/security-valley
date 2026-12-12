@@ -53,6 +53,8 @@ class Tracer:
         self._saved_vuln_ids: set[str] = set()
 
         self.vulnerability_found_callback: Callable[[str, str, str, str], None] | None = None
+        # Tokens used by an agent outside this process, such as the person's own coding agent.
+        self.external_stats = {"input_tokens": 0, "output_tokens": 0, "cost": 0.0, "requests": 0}
 
     def set_run_name(self, run_name: str) -> None:
         self.run_name = run_name
@@ -302,6 +304,12 @@ class Tracer:
             if exec_data.get("tool_name") not in ["scan_start_info", "subagent_start_info"]
         )
 
+    def add_external_usage(self, input_tokens: int, output_tokens: int, cost: float) -> None:
+        self.external_stats["input_tokens"] += input_tokens
+        self.external_stats["output_tokens"] += output_tokens
+        self.external_stats["cost"] += cost
+        self.external_stats["requests"] += 1
+
     def get_total_llm_stats(self) -> dict[str, Any]:
         from securityvalley.tools.agents_graph.agents_graph_actions import _agent_instances
 
@@ -325,6 +333,9 @@ class Tracer:
                 total_stats["cost"] += agent_stats.cost
                 total_stats["requests"] += agent_stats.requests
                 total_stats["failed_requests"] += agent_stats.failed_requests
+
+        for key, value in self.external_stats.items():
+            total_stats[key] += value
 
         total_stats["cost"] = round(total_stats["cost"], 4)
 
