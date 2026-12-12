@@ -13,6 +13,21 @@ from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponen
 logger = logging.getLogger(__name__)
 
 
+def complete(**completion_args: Any) -> ModelResponse:
+    """Call the model. With LLM_STREAM=1 the answer is streamed and put back together,
+    so a proxy that drops silent connections (Cloudflare does after 100 s) keeps it open."""
+    if os.getenv("LLM_STREAM", "").lower() in ("1", "true", "yes"):
+        chunks = list(
+            completion(**completion_args, stream=True, stream_options={"include_usage": True})
+        )
+        response = litellm.stream_chunk_builder(chunks, messages=completion_args.get("messages"))
+    else:
+        response = completion(**completion_args, stream=False)
+    if not isinstance(response, ModelResponse):
+        raise TypeError("Unexpected response type")
+    return response
+
+
 def should_retry_exception(exception: Exception) -> bool:
     status_code = None
 
@@ -67,14 +82,7 @@ class LLMRequestQueue:
         reraise=True,
     )
     async def _reliable_request(self, completion_args: dict[str, Any]) -> ModelResponse:
-        response = completion(**completion_args, stream=False)
-        if isinstance(response, ModelResponse):
-            return response
-        self._raise_unexpected_response()
-        raise RuntimeError("Unreachable code")
-
-    def _raise_unexpected_response(self) -> None:
-        raise RuntimeError("Unexpected response type")
+        return complete(**completion_args)
 
 
 _global_queue: LLMRequestQueue | None = None

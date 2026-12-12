@@ -128,6 +128,13 @@ pip install ./cli
 scan request carries about 21,000 tokens of instructions, so free plans with a low limit per minute
 will refuse it.
 
+### Use a model you host yourself
+
+[scripts/host-model.sh](scripts/host-model.sh) runs `gpt-oss-20b` on a Debian or Ubuntu computer with
+16 GB of RAM and shares it through a Cloudflare tunnel with a key. It prints three lines for `.env`.
+Before the first scan, run `cli/.venv/bin/python scripts/warm-model.py` so the model caches the
+scanner's instructions in pieces, each well under Cloudflare's 100-second limit.
+
 Try it on the demo shop. Run the shop in a second terminal, and stop it and start
 `--release 2`, then `--release 3`, between re-tests.
 

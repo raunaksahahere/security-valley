@@ -3,12 +3,16 @@ import os
 from typing import Any
 
 import litellm
+from litellm.types.utils import Choices
+
+from securityvalley.llm.request_queue import complete
 
 
 logger = logging.getLogger(__name__)
 
 
-MAX_TOTAL_TOKENS = 100_000
+# A self-hosted model with a small context needs a lower limit
+MAX_TOTAL_TOKENS = int(os.getenv("LLM_MAX_CONTEXT_TOKENS", "100000"))
 MIN_RECENT_MESSAGES = 15
 
 SUMMARY_PROMPT_TEMPLATE = """You are an agent performing context
@@ -110,8 +114,9 @@ def _summarize_messages(
             "timeout": timeout,
         }
 
-        response = litellm.completion(**completion_args)
-        summary = response.choices[0].message.content or ""
+        response = complete(**completion_args)
+        choice = response.choices[0]
+        summary = (choice.message.content if isinstance(choice, Choices) else "") or ""
         if not summary.strip():
             return messages[0]
         summary_msg = "<context_summary message_count='{count}'>{text}</context_summary>"
