@@ -24,6 +24,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 
+from securityvalley.interface.agent_bridge import shows_in_ui
 from securityvalley.interface.cli import run_cli
 from securityvalley.interface.own_agent import scan_with_own_agent
 from securityvalley.interface.tui import run_tui
@@ -575,7 +576,8 @@ def run_scan(args: argparse.Namespace) -> None:
             cloned_path = clone_repository(repo_url, args.run_name, dest_name)
             target_info["details"]["cloned_repo_path"] = cloned_path
 
-    if agent:
+    # The full-screen UI shows agents that stream JSON. Others open in their own window.
+    if agent and (args.non_interactive or not shows_in_ui(agent)):
         sys.exit(
             scan_with_own_agent(
                 agent,
