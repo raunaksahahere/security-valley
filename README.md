@@ -129,6 +129,25 @@ pip install ./cli
 scan request carries about 21,000 tokens of instructions, so free plans with a low limit per minute
 will refuse it.
 
+### Use the coding agent you already have
+
+```bash
+securityvalley scan --target http://127.0.0.1:5001 --agent claude   # or codex
+```
+
+The CLI first replays every remembered proof without an AI. Then it opens your own agent, in your
+terminal and signed in as you, with a task file that holds the scope and what is already known. When
+you exit the agent, the CLI replays each new proof and saves the findings. This needs no LLM key and
+no Docker.
+
+- Any other agent works as a command with `{prompt}` in it: `--agent "my-agent {prompt}"`.
+- `SECURITYVALLEY_AGENT` sets the default.
+- Claude Code runs only interactively, and asks before it runs commands as it always does. `-n`
+  works with Codex and custom commands.
+- The agent runs on your computer, not in the Docker sandbox. Codex keeps its own sandbox, with
+  network access on. Test only what you own or have permission to test.
+- The agent does not get the Geniffy key.
+
 ### Use a model you host yourself
 
 [scripts/host-model.sh](scripts/host-model.sh) runs a model on a Debian or Ubuntu computer and shares

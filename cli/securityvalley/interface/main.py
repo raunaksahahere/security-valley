@@ -25,6 +25,7 @@ from rich.panel import Panel
 from rich.text import Text
 
 from securityvalley.interface.cli import run_cli
+from securityvalley.interface.own_agent import scan_with_own_agent
 from securityvalley.interface.tui import run_tui
 from securityvalley.interface.utils import (
     assign_workspace_subdirs,
@@ -39,7 +40,12 @@ from securityvalley.interface.utils import (
     process_pull_line,
     validate_llm_response,
 )
-from securityvalley.memory import MemoryUnavailableError, open_memory_session, set_memory_session
+from securityvalley.memory import (
+    MemoryUnavailableError,
+    get_memory_session,
+    open_memory_session,
+    set_memory_session,
+)
 from securityvalley.memory.commands import add_memory_parsers, print_recall, run_memory_command
 from securityvalley.runtime.docker_runtime import SECURITYVALLEY_IMAGE
 from securityvalley.telemetry.tracer import get_global_tracer
@@ -334,6 +340,13 @@ Examples:
         help="Start from zero: neither read nor write asset memory. For comparing runs.",
     )
 
+    scan_parser.add_argument(
+        "--agent",
+        default=os.getenv("SECURITYVALLEY_AGENT") or None,
+        help="Let your own coding agent do the testing: 'claude', 'codex', or any command with "
+        "{prompt} in it. Needs no LLM key and no Docker. Default: SECURITYVALLEY_AGENT.",
+    )
+
     add_memory_parsers(subparsers)
 
     # For backward compatibility, also allow the old syntax without subcommand
@@ -547,11 +560,13 @@ def run_scan(args: argparse.Namespace) -> None:
         args.run_name = generate_run_name(args.targets_info)
     open_scan_memory(args)
 
-    check_docker_installed()
-    pull_docker_image()
+    agent = getattr(args, "agent", None)
+    if not agent:
+        check_docker_installed()
+        pull_docker_image()
 
-    validate_environment()
-    asyncio.run(warm_up_llm())
+        validate_environment()
+        asyncio.run(warm_up_llm())
 
     for target_info in args.targets_info:
         if target_info["type"] == "repository":
@@ -559,6 +574,18 @@ def run_scan(args: argparse.Namespace) -> None:
             dest_name = target_info["details"].get("workspace_subdir")
             cloned_path = clone_repository(repo_url, args.run_name, dest_name)
             target_info["details"]["cloned_repo_path"] = cloned_path
+
+    if agent:
+        sys.exit(
+            scan_with_own_agent(
+                agent,
+                args.targets_info,
+                args.run_name,
+                get_memory_session(),
+                instruction=args.instruction,
+                non_interactive=args.non_interactive,
+            )
+        )
 
     args.local_sources = collect_local_sources(args.targets_info)
 

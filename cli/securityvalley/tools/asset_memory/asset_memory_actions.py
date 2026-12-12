@@ -3,11 +3,9 @@ from typing import Any
 
 from securityvalley.memory import (
     DeadEnd,
-    MemorySession,
     MemoryUnavailableError,
     get_memory_session,
 )
-from securityvalley.memory.models import next_status
 from securityvalley.tools.registry import register_tool
 
 
@@ -52,24 +50,6 @@ async def record_dead_end(
     return {"success": True, "message": "Saved. Later assessments will skip it."}
 
 
-def _save_retest(
-    session: MemorySession, finding_id: str, evidence: str, *, still_vulnerable: bool
-) -> dict[str, Any]:
-    found = session.find(finding_id.strip())
-    if found is None:
-        return {"success": False, "message": f"No remembered finding has the id '{finding_id}'"}
-    memory, finding = found
-    if finding.status in ("accepted_risk", "false_positive"):
-        return {
-            "success": False,
-            "message": f"A person marked this finding {finding.status}. Leave it unchanged.",
-        }
-    before = finding.status
-    after = next_status(before, still_vulnerable=still_vulnerable)
-    memory.set_status(finding, after, evidence)
-    return {"success": True, "finding_id": finding.id, "before": before, "after": after}
-
-
 @register_tool(sandbox_execution=False)
 async def record_retest(finding_id: str, still_vulnerable: bool, evidence: str) -> dict[str, Any]:
     session = get_memory_session()
@@ -79,7 +59,7 @@ async def record_retest(finding_id: str, still_vulnerable: bool, evidence: str) 
         return {"success": False, "message": "Evidence from the re-test is required"}
     try:
         return await asyncio.to_thread(
-            _save_retest, session, finding_id, evidence, still_vulnerable=still_vulnerable
+            session.record_retest, finding_id, evidence, still_vulnerable=still_vulnerable
         )
     except MemoryUnavailableError as e:
         return {"success": False, "message": f"Re-test not saved: {e}"}

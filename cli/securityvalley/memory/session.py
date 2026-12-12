@@ -5,7 +5,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from .assets import asset_from_target
-from .models import Finding
+from .models import Finding, next_status
 from .store import AssetMemory
 
 
@@ -59,6 +59,23 @@ class MemorySession:
             if finding:
                 return memory, finding
         return None
+
+    def record_retest(
+        self, finding_id: str, evidence: str, *, still_vulnerable: bool
+    ) -> dict[str, Any]:
+        found = self.find(finding_id.strip())
+        if found is None:
+            return {"success": False, "message": f"No remembered finding has the id '{finding_id}'"}
+        memory, finding = found
+        if finding.status in ("accepted_risk", "false_positive"):
+            return {
+                "success": False,
+                "message": f"A person marked this finding {finding.status}. Leave it unchanged.",
+            }
+        before = finding.status
+        after = next_status(before, still_vulnerable=still_vulnerable)
+        memory.set_status(finding, after, evidence)
+        return {"success": True, "finding_id": finding.id, "before": before, "after": after}
 
     def prompt_block(self, cue: str) -> str:
         return "\n\n".join(self._asset_block(memory, cue) for memory in self.memories)
