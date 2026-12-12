@@ -109,7 +109,7 @@ flowchart LR
 │   │                             #   own_agent.py, agent_events.py, agent_bridge.py
 │   └── tests/                    # memory/ and interface/
 ├── docs/                         # slides, and proof that the coding agent uses Geniffy
-├── demo/shop.py                  # a deliberately vulnerable shop, one bug per release
+├── demo/shop.py                  # a deliberately vulnerable shop in five releases
 ├── scripts/                      # host a model yourself, and warm its cache
 ├── frontend/                     # Next.js showcase for Vercel
 ├── backend/                      # showcase API for Render, runs the CLI's memory package
