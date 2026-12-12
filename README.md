@@ -31,6 +31,7 @@
 | Slides | [docs/slides.pdf](docs/slides.pdf) ([PowerPoint](docs/slides.pptx)) |
 | User guide | [docs/user-guide.pdf](docs/user-guide.pdf) |
 | Pitch | [docs/pitch.pdf](docs/pitch.pdf) |
+| Memory on vs off, Haiku vs Sonnet | [docs/comparison.pdf](docs/comparison.pdf), raw runs in [docs/results/comparison.jsonl](docs/results/comparison.jsonl) |
 | Problem statement | PS-06 · Open Innovation ([all statements](https://www.buildathon.studio1hq.com/problem-statements)) |
 
 ## The problem
