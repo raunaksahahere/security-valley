@@ -8,6 +8,7 @@ Run it from the repository root once each time the model starts, after loading .
     cli/.venv/bin/python scripts/warm-model.py
 """
 
+import os
 import sys
 import time
 from pathlib import Path
@@ -19,7 +20,9 @@ from securityvalley.llm import LLM, LLMConfig
 from securityvalley.llm.request_queue import complete
 
 
-STEPS = 6
+# The 4B model on Abhirup's computer reads about 45 tokens a second, so each step adds about
+# 1,500 tokens (about 33 seconds). Set WARM_STEPS for a faster or slower machine.
+STEPS = int(os.getenv("WARM_STEPS", "14"))
 
 
 def main() -> None:
