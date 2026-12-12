@@ -28,7 +28,7 @@
 | --- | --- |
 | Video (3 minutes) | To be added |
 | Live showcase | To be added |
-| Slides | [docs/slides.pdf](docs/slides.pdf) ([PowerPoint](docs/slides.pptx)) |
+| Slides | [docs/slides.pptx](docs/slides.pptx) |
 | Memory on vs off, Haiku vs Sonnet | raw runs in [docs/results/comparison.jsonl](docs/results/comparison.jsonl) |
 | Problem statement | PS-06 · Open Innovation ([all statements](https://www.buildathon.studio1hq.com/problem-statements)) |
 
