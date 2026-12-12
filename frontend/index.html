@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Security Valley: the pentest CLI that remembers</title>
+  <meta name="description" content="An AI pentesting CLI that remembers every assessment, re-tests old findings and catches bugs that come back.">
+  <link rel="icon" type="image/png" href="/logo.png">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="wrap bar">
+    <a href="/" class="brand">Security Valley</a>
+    <nav aria-label="Page"><a href="#demo">Try it</a><a href="#commands">Commands</a><a href="#install">Install</a></nav>
+  </header>
+
+  <main>
+    <section class="wrap hero">
+      <h1>The bug you fixed in March is back. Your scanner thinks it is new.</h1>
+      <p class="lead">Security Valley is an AI pentesting CLI with a long memory. It keeps every finding, dead end and team decision for each asset, so the next assessment starts where the last one stopped.</p>
+      <p class="actions"><a class="button" href="#demo">Watch it remember</a><a href="#install">Install the CLI</a></p>
+    </section>
+
+    <section id="demo" class="wrap">
+      <h2>Ship three releases of a shop</h2>
+      <p>Release 1 has a search injection. Release 2 fixes it. Release 3 brings it back. Assess each one, close this tab in between if you like, and see what is recalled.</p>
+      <div class="demo">
+        <div class="terminal">
+          <div class="controls">
+            <button data-release="1">Assess release 1</button>
+            <button data-release="2">Assess release 2</button>
+            <button data-release="3">Assess release 3</button>
+            <label><input type="checkbox" id="use-memory" checked> Use memory</label>
+          </div>
+          <div id="output" role="log" aria-label="Assessment output" tabindex="0"><p class="info">Start with release 1. The first run can take a minute while the server wakes up.</p></div>
+        </div>
+        <aside>
+          <h3>Requests sent to the shop</h3>
+          <div class="counts"><p><strong id="count-off">-</strong>without recall</p><p><strong id="count-on">-</strong>with recall</p></div>
+          <h3>Remembered in Geniffy</h3>
+          <ul id="memory"><li>Nothing yet.</li></ul>
+          <form id="decide"><label for="decision">Tell it something to remember</label><input id="decision" required minlength="3" maxlength="200" placeholder="Order 2 is public test data"><button>Remember</button></form>
+          <button id="forget" class="plain">Forget everything in this session</button>
+        </aside>
+      </div>
+      <p class="note">This page runs the CLI's own memory code against a real, deliberately vulnerable shop. Only the choice of what to try is scripted here. In the CLI, an LLM agent makes it. Your session is separate from everyone else's and is erased after a day. Please do not enter personal data.</p>
+    </section>
+
+    <section class="wrap">
+      <h2>What memory changes</h2>
+      <dl class="changes">
+        <div><dt>A fixed bug that returns is called a regression</dt><dd>Each confirmed finding keeps a replayable proof. <code>securityvalley retest</code> runs them all again without an LLM.</dd></div>
+        <div><dt>Dead ends stay dead</dt><dd>What was tried, why it failed and what would make it worth trying again. The agent reads this before it starts.</dd></div>
+        <div><dt>Your decisions hold</dt><dd>Accept a risk once, with a reason, and it is not reported again. You can correct or erase anything.</dd></div>
+      </dl>
+    </section>
+
+    <section id="commands" class="wrap">
+      <h2>Commands</h2>
+      <div class="scroll"><table>
+        <tbody>
+          <tr><th scope="row"><code>securityvalley scan -t URL</code></th><td>Recall the asset, then assess it with AI agents</td></tr>
+          <tr><th scope="row"><code>securityvalley retest -t URL</code></th><td>Replay every remembered proof</td></tr>
+          <tr><th scope="row"><code>securityvalley memory show -t URL</code></th><td>Findings, dead ends and decisions</td></tr>
+          <tr><th scope="row"><code>securityvalley memory ask -t URL "..."</code></th><td>An answer drawn only from memory</td></tr>
+          <tr><th scope="row"><code>securityvalley memory accept -t URL ID --reason "..."</code></th><td>Mark a finding as accepted risk</td></tr>
+          <tr><th scope="row"><code>securityvalley memory correct -t URL ID "..."</code></th><td>Replace something that is wrong</td></tr>
+          <tr><th scope="row"><code>securityvalley memory forget -t URL --yes</code></th><td>Erase everything about an asset</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="install" class="wrap">
+      <h2>Install</h2>
+      <p>You need Python 3.12, Docker, a <a href="https://geniffy.com/app/keys">Geniffy key</a> and a key for your LLM provider.</p>
+<pre><code>git clone https://github.com/raunaksahahere/security-valley
+cd security-valley
+python3 -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install ./cli
+export GENIFFY_API_KEY="..."
+export SECURITYVALLEY_LLM="anthropic/claude-sonnet-5-5"
+export LLM_API_KEY="..."
+securityvalley scan -t https://staging.example.com</code></pre>
+      <p class="note">Only test systems you own or have written permission to test.</p>
+    </section>
+  </main>
+
+  <footer class="wrap">Built for Buildathon 2026 by Studio1, with memory by <a href="https://geniffy.com">Geniffy</a>.</footer>
+</body>
+</html>

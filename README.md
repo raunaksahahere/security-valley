@@ -1,363 +1,168 @@
-# Security Valley
+<p align="center">
+  <img src="https://www.buildathon.studio1hq.com/brand-kit/readme-banner.jpg" alt="Buildathon 2026 by Studio1" width="100%" />
+</p>
 
-**AI-Powered Penetration Testing Agent** — by [TheVirtualValley](https://thevirtualvalley.com)
+<h1 align="center">Security Valley</h1>
 
-Security Valley is an autonomous security assessment tool that uses AI agents to perform comprehensive penetration tests. It can analyze web applications, APIs, code repositories, and network targets with minimal human intervention.
+<p align="center">An AI pentesting CLI that remembers every assessment, for small teams that ship often.</p>
 
----
+<p align="center">
+  <img src="https://img.shields.io/badge/Buildathon-2026-2f8cff?style=flat-square" alt="Buildathon 2026" />
+  <img src="https://img.shields.io/badge/Problem%20statement-PS--06-f26a1b?style=flat-square" alt="Problem statement PS-06" />
+  <img src="https://img.shields.io/badge/Memory-Geniffy-17b26a?style=flat-square" alt="Built with Geniffy" />
+</p>
 
-## Features
-
-### AI-Driven Security Testing
-- **Autonomous agent** powered by LLMs (Claude, GPT-4, local models)
-- **Multi-target support**: URLs, GitHub repos, local code, IP addresses
-- **Comprehensive testing**: OWASP Top 10, business logic, authentication flaws
-- **Real-time reporting** with detailed vulnerability findings
-
-### Tool Suite
-| Tool | Description |
-|------|-------------|
-| **Browser** | Automated browser for web app testing (Playwright) |
-| **Terminal** | Command execution for recon and exploitation |
-| **Proxy** | HTTP/HTTPS interception via Caido |
-| **File Editor** | Source code analysis and modification |
-| **Web Search** | Real-time research via Perplexity |
-| **Python REPL** | Custom exploit development |
-| **Notes** | Findings documentation |
-| **Reporting** | Automated vulnerability reports |
-
-### Vulnerability Detection
-- SQL Injection
-- Cross-Site Scripting (XSS)
-- Authentication & JWT flaws
-- IDOR & Broken Access Control
-- SSRF & Path Traversal
-- Race Conditions
-- Business Logic Vulnerabilities
-- Mass Assignment
-- And more...
-
-### Deployment Options
-
-| Mode | Description |
-|------|-------------|
-| **Local** | Run on your machine with Docker |
-| **Cloud** | SaaS platform with hosted sandboxes |
-| **Hybrid** | Authenticate via cloud, run locally |
+<p align="center">
+  <a href="#demo">Demo</a> ·
+  <a href="#the-problem">Problem</a> ·
+  <a href="#how-geniffy-is-used">Geniffy</a> ·
+  <a href="#run-it-locally">Run it</a> ·
+  <a href="#what-existed-before-the-buildathon">Earlier work</a>
+</p>
 
 ---
 
-## Quick Start
+## Demo
 
-### Option 1: Homebrew (Recommended)
+| | |
+| --- | --- |
+| Video (3 minutes) | To be added |
+| Live showcase | To be added |
+| Problem statement | PS-06 · Open Innovation ([all statements](https://www.buildathon.studio1hq.com/problem-statements)) |
+
+## The problem
+
+Small product teams test their apps for security again and again, and every test starts from
+zero. The scanner repeats attacks that failed last month, reports a risk the team already
+accepted, and calls a bug new when it is one they fixed in an earlier release. The person
+this hurts is the developer who also looks after security and has to sort it out by hand.
+
+## What we built
+
+A command line tool. You point it at an asset you own, and it:
+
+- recalls what earlier assessments learned before its AI agents send a single request
+- re-tests every remembered finding and says whether it is open, fixed or **regressed**
+- skips recorded dead ends and follows the risk decisions your team made
+
+## How Geniffy is used
+
+Geniffy is the only store. There is no local database, so without it a scan knows nothing
+about the past and `retest` has nothing to run.
+
+| Step | What happens | Code |
+| --- | --- | --- |
+| Save | Each confirmed finding with a replayable proof, each dead end, each team decision and a handoff at the end | [store.py](cli/securityvalley/memory/store.py), [agent tools](cli/securityvalley/tools/asset_memory/asset_memory_actions.py), [reporting](cli/securityvalley/tools/reporting/reporting_actions.py) |
+| Return | A later scan of the same asset, from any machine with the key | [assets.py](cli/securityvalley/memory/assets.py) |
+| Retrieve | `briefing()` and the exact records go in front of the agent before it acts. `search()` answers it mid-scan, `ask()` answers you | [session.py](cli/securityvalley/memory/session.py), [securityvalley_agent.py](cli/securityvalley/agents/SecurityValleyAgent/securityvalley_agent.py) |
+| Continue | Old proofs are replayed, and the result is written back as open, fixed or regressed | [replay.py](cli/securityvalley/memory/replay.py) |
+
+- **Spaces:** one per asset and workspace. A scan with several targets keeps them apart.
+- **Exact and learned memory:** a record is a Geniffy file with prose to learn from and a JSON
+  block to read back exactly. A proof has to survive word for word to be replayed.
+- **Correct and forget:** `memory correct`, `memory accept`, `memory export` and `memory forget`.
+- **Safe recall:** remembered text can come from a hostile target. It reaches the agent as
+  marked notes, not instructions, and a replayed request can never leave the asset under test.
+- **Secrets:** credentials are removed before anything is sent to Geniffy.
+- **Data:** test data only. The demo shop and its users are invented.
+
+### Built with Geniffy
+
+The coding agent used here connects to Geniffy over MCP through [.mcp.json](.mcp.json), and
+[CLAUDE.md](CLAUDE.md) tells it how to use that memory.
+
+## Impact
+
+In the showcase, assessing release 3 of the demo shop takes **15 requests without memory and 2
+with it**. Both runs see the same two open bugs, but only the one with memory knows that the
+search injection was fixed and has come back. Those runs use a fixed list of probes instead of
+an LLM, so the count is repeatable. Savings in a full agent scan have not been measured yet.
+
+## How it works
+
+```mermaid
+flowchart LR
+  you([You]) --> cli[securityvalley CLI]
+  cli -->|briefing and records| agent[AI agents]
+  agent -->|findings, dead ends, handoff| memory[memory package]
+  cli -->|retest| memory
+  memory <--> geniffy[(Geniffy<br/>one space per asset)]
+  agent --> sandbox[Docker sandbox] --> asset[Your asset]
+  site[frontend on Vercel] --> api[backend on Render] --> memory
+```
+
+## Project structure
+
+```
+.
+├── cli/                          # the product
+│   ├── securityvalley/memory/    # the only code that talks to Geniffy
+│   └── tests/
+├── demo/shop.py                  # a deliberately vulnerable shop in three releases
+├── frontend/                     # static showcase for Vercel
+├── backend/                      # showcase API for Render, runs the CLI's memory package
+└── .env.example                  # every key the CLI needs, no values
+```
+
+## Run it locally
+
+You need Python 3.12 and a [Geniffy key](https://geniffy.com/app/keys). A full `scan` also needs
+Docker and an LLM key.
 
 ```bash
-# Install
-brew tap thevirtualvalley/securityvalley
-brew install securityvalley
-
-# Login (opens browser)
-securityvalley login
-
-# Run a scan
-securityvalley scan --target https://example.com
+git clone https://github.com/raunaksahahere/security-valley.git
+cd security-valley
+cp .env.example .env            # fill it in, it is ignored by git
+set -a; source .env; set +a
+python3 -m venv .venv && source .venv/bin/activate
+pip install ./cli
 ```
 
-### Option 2: From Source (Local Mode)
+Try it on the demo shop. Run the shop in a second terminal, and stop it and start
+`--release 2`, then `--release 3`, between re-tests.
 
 ```bash
-# Clone the repository
-git clone https://github.com/thevirtualvalley/securityvalley.git
-cd securityvalley/cli
-
-# Install dependencies
-pip install poetry
-poetry install
-
-# Set environment variables
-export SECURITYVALLEY_LLM="anthropic/claude-sonnet-4-20250514"
-export LLM_API_KEY="your-api-key"
-
-# Run a scan
-poetry run securityvalley scan --target https://example.com
+python demo/shop.py --release 1
 ```
-
-### Option 3: Docker
 
 ```bash
-docker run -it \
-  -e SECURITYVALLEY_LLM="anthropic/claude-sonnet-4-20250514" \
-  -e LLM_API_KEY="your-api-key" \
-  ghcr.io/thevirtualvalley/securityvalley:latest \
-  scan --target https://example.com
+securityvalley scan -t http://127.0.0.1:5001 -n     # assess and remember
+securityvalley memory show -t http://127.0.0.1:5001
+securityvalley retest -t http://127.0.0.1:5001      # after each new release
+securityvalley memory decide -t http://127.0.0.1:5001 "The greeting page is being removed."
+securityvalley memory forget -t http://127.0.0.1:5001 --yes
 ```
 
----
+`scan --no-memory` starts from zero, for comparing runs. `retest` and `scan -n` exit with 2 when
+something is vulnerable, so they can gate a release in CI.
 
-## Usage
+Only test systems you own or have written permission to test.
 
-### Basic Commands
+### Tests
 
 ```bash
-# Authentication (SaaS mode)
-securityvalley login                    # Login via browser OAuth
-securityvalley logout                   # Clear credentials
-securityvalley whoami                   # Show current user
-securityvalley status                   # Show usage/quota
-
-# Scanning
-securityvalley scan --target <target>   # Run a penetration test
+cd cli && pip install "pytest<9" pytest-asyncio pytest-cov pytest-mock && python -m pytest
 ```
 
-### Scan Targets
+### Deploy the showcase
 
-```bash
-# Web application
-securityvalley scan --target https://api.example.com
+1. **Render:** create a Blueprint from [render.yaml](render.yaml) and enter `GENIFFY_API_KEY`.
+2. **Vercel:** import the repository with `frontend` as the root directory. If Render gave the
+   service another address, change it in [vercel.json](frontend/vercel.json).
 
-# GitHub repository (white-box)
-securityvalley scan --target https://github.com/user/repo
+## What existed before the Buildathon
 
-# Local codebase
-securityvalley scan --target ./my-project
+The scanning agent is earlier work, and it is derived from the open-source project
+[Strix](https://github.com/usestrix/strix) by OmniSecure Inc. (see [NOTICE](NOTICE)). It is all in
+the first commit, "Import pre-existing Security Valley code as baseline".
 
-# IP address
-securityvalley scan --target 192.168.1.100
+Everything after that commit was built during the event: asset memory, the agent's memory tools,
+`retest`, the `memory` commands, the demo shop, the tests, and the showcase site and API.
 
-# Multiple targets
-securityvalley scan --target https://api.example.com --target https://github.com/user/repo
-```
+## Team
 
-### Custom Instructions
-
-```bash
-# Focus on specific vulnerabilities
-securityvalley scan --target example.com --instruction "Focus on authentication and JWT vulnerabilities"
-
-# From a file
-securityvalley scan --target example.com --instruction ./instructions.txt
-```
-
-### Non-Interactive Mode
-
-```bash
-# CI/CD pipeline mode
-securityvalley scan --target https://api.example.com --non-interactive
-
-# Exit codes:
-# 0 = No vulnerabilities found
-# 2 = Vulnerabilities found
-```
-
----
-
-## Configuration
-
-### Environment Variables
-
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `SECURITYVALLEY_LLM` | Yes | LLM model (e.g., `anthropic/claude-sonnet-4-20250514`) |
-| `LLM_API_KEY` | Yes* | API key for LLM provider |
-| `LLM_API_BASE` | No | Custom API endpoint for local models |
-| `PERPLEXITY_API_KEY` | No | Enables web search during testing |
-
-*Not required in SaaS mode (we provide the LLM)
-
-### Supported LLM Providers
-
-```bash
-# Anthropic (recommended)
-export SECURITYVALLEY_LLM="anthropic/claude-sonnet-4-20250514"
-export LLM_API_KEY="sk-ant-..."
-
-# OpenAI
-export SECURITYVALLEY_LLM="openai/gpt-4o"
-export LLM_API_KEY="sk-..."
-
-# Local models (Ollama)
-export SECURITYVALLEY_LLM="ollama/llama3.1:70b"
-export LLM_API_BASE="http://localhost:11434"
-```
-
----
-
-## Architecture
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                  SECURITY VALLEY CLI                        │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │  SecurityValleyAgent (AI Core)                               │  │
-│  │  - Multi-turn conversation with LLM                  │  │
-│  │  - Tool selection and execution                       │  │
-│  │  - Vulnerability analysis and reporting               │  │
-│  └─────────────────────┬────────────────────────────────┘  │
-│                        │                                    │
-│  ┌─────────────────────┴────────────────────────────────┐  │
-│  │  Tool Registry                                        │  │
-│  ├──────────┬──────────┬──────────┬──────────┬─────────┤  │
-│  │ Browser  │ Terminal │  Proxy   │  Python  │  Notes  │  │
-│  │ (Playwright)        │ (Caido)  │  (REPL)  │         │  │
-│  └──────────┴──────────┴──────────┴──────────┴─────────┘  │
-└────────────────────────┬────────────────────────────────────┘
-                         │
-                         ▼
-┌─────────────────────────────────────────────────────────────┐
-│  Docker Sandbox (Isolated Environment)                      │
-│  - Tool Server (FastAPI on port 5000)                       │
-│  - Caido Proxy (port 56789)                                 │
-│  - Chromium Browser                                         │
-│  - Python environment with security tools                   │
-└─────────────────────────────────────────────────────────────┘
-```
-
----
-
-## SaaS Platform
-
-The hosted version provides:
-
-- **No Docker required** - Sandboxes run on our infrastructure
-- **No API keys needed** - We provide the LLM
-- **Web Dashboard** - Start scans, view results, manage settings
-- **GitHub Integration** - Scan private repos with OAuth
-- **Real-time Updates** - Live scan progress and findings
-- **Team Features** - Shared scans and collaboration
-
-### Dashboard Pages
-
-| Page | Features |
-|------|----------|
-| **Dashboard** | Scan overview, recent activity, stats |
-| **New Pentest** | Start scans, add targets, connect GitHub |
-| **Scans** | Scan history, status, vulnerability counts |
-| **Scan Detail** | Live logs, real-time progress, results |
-| **Settings** | Profile, API tokens, notifications |
-| **Billing** | Plans, usage, subscription management |
-
----
-
-## Project Structure
-
-```
-securityvalley/
-├── cli/                    # CLI application
-│   └── securityvalley/
-│       ├── agents/         # AI agent implementation
-│       ├── auth/           # Authentication (login, OAuth)
-│       ├── interface/      # TUI and CLI interfaces
-│       ├── llm/            # LLM integration (litellm)
-│       ├── prompts/        # Jinja templates for prompts
-│       ├── runtime/        # Docker/Remote runtime
-│       ├── tools/          # Tool implementations
-│       └── telemetry/      # Tracing and metrics
-│
-├── web/                    # React dashboard
-│   ├── auth/              # Login, signup, callbacks
-│   ├── dashboard/         # Dashboard pages
-│   └── lib/               # Supabase, hooks, context
-│
-├── backend/               # FastAPI backend
-│   └── app/
-│       ├── api/           # API routes
-│       ├── core/          # Config, auth
-│       └── services/      # Sandbox, LLM, usage
-│
-├── infrastructure/        # Terraform for AWS
-│   └── terraform/
-│
-└── homebrew-securityvalley/       # Homebrew formula
-```
-
----
-
-## Development
-
-### Prerequisites
-
-- Python 3.11+
-- Node.js 18+
-- Docker
-- Poetry
-
-### Setup
-
-```bash
-# CLI development
-cd cli
-poetry install
-poetry run securityvalley --help
-
-# Web dashboard
-cd web
-npm install
-npm run dev
-
-# Backend
-cd backend
-poetry install
-poetry run uvicorn app.main:app --reload
-```
-
-### Running Tests
-
-```bash
-# CLI tests
-cd cli
-poetry run pytest
-
-# Web tests
-cd web
-npm test
-```
-
----
-
-## Roadmap
-
-- [ ] Multi-agent collaboration for complex targets
-- [ ] Integration with bug bounty platforms
-- [ ] Custom vulnerability templates
-- [ ] Team workspaces and RBAC
-- [ ] Scheduled/recurring scans
-- [ ] Slack/Discord notifications
-- [ ] PDF report generation
-- [ ] API for CI/CD integration
-
----
-
-## Security
-
-Security Valley is designed for **authorized security testing only**.
-
-- Only test systems you own or have explicit permission to test
-- Sandboxed execution prevents damage to your local system
-- All scan results are stored locally or in your account
-- No data is shared with third parties
-
----
+[raunaksahahere](https://github.com/raunaksahahere)
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) for details.
-
----
-
-## Support
-
-- **Documentation**: https://docs.thevirtualvalley.com
-- **GitHub Issues**: https://github.com/thevirtualvalley/securityvalley/issues
-- **Website**: https://thevirtualvalley.com
-- **Email**: support@thevirtualvalley.com
-
----
-
-## Credits
-
-Built with:
-- [LiteLLM](https://github.com/BerriAI/litellm) - LLM abstraction
-- [Playwright](https://playwright.dev/) - Browser automation
-- [Caido](https://caido.io/) - HTTP proxy
-- [Rich](https://rich.readthedocs.io/) - Terminal UI
-- [Supabase](https://supabase.com/) - Backend-as-a-Service
+[Apache 2.0](LICENSE)
