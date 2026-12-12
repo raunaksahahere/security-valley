@@ -1,0 +1,12 @@
+# Render blueprint for the showcase API. Set GENIFFY_API_KEY in the Render dashboard.
+services:
+  - type: web
+    name: security-valley-showcase
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: GENIFFY_API_KEY
+        sync: false
