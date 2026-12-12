@@ -78,8 +78,16 @@ def test_unproven_and_broken_lines_are_not_saved(
     chosen_status = {**REAL, "category": "xss", "status": "accepted_risk"}
     dead_end = {"type": "dead_end", "area": "GET /product", "attempted": "UNION", "reason": "cast"}
     _, memory, _ = scan(
-        shop(1), "one", invented, outside, chosen_status, "not json", "[]", '{"type": []}',
-        dead_end, REAL,
+        shop(1),
+        "one",
+        invented,
+        outside,
+        chosen_status,
+        "not json",
+        "[]",
+        '{"type": []}',
+        dead_end,
+        REAL,
     )
     assert [f.title for f in memory.findings()] == ["SQL injection in search"]
     assert len(memory.dead_ends()) == 1

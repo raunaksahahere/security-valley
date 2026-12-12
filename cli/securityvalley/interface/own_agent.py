@@ -243,9 +243,7 @@ def _replay_known(console: Console, session: MemorySession) -> bool:
             continue
         for result in retest(memory):
             if result.outcome in ("vulnerable", "not_reproduced"):
-                console.print(
-                    Text(f"  {result.after.replace('_', ' ')}: {result.finding.title}")
-                )
+                console.print(Text(f"  {result.after.replace('_', ' ')}: {result.finding.title}"))
             vulnerable |= result.outcome == "vulnerable"
     return vulnerable
 
