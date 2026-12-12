@@ -71,6 +71,11 @@ about the past and `retest` has nothing to run.
 The coding agent used here connects to Geniffy over MCP through [.mcp.json](.mcp.json), and
 [CLAUDE.md](CLAUDE.md) tells it how to use that memory.
 
+![The coding agent signed in and connected to Geniffy, with 13 tools](docs/geniffy-mcp.png)
+
+It saves this project's decisions, dead ends and handoffs there, so the next session starts from
+them.
+
 ## Impact
 
 In the showcase, assessing release 3 of the demo shop takes **15 requests without memory and 2
@@ -98,6 +103,7 @@ flowchart LR
 ├── cli/                          # the product
 │   ├── securityvalley/memory/    # the only code that talks to Geniffy
 │   └── tests/
+├── docs/                         # proof that the coding agent uses Geniffy
 ├── demo/shop.py                  # a deliberately vulnerable shop in three releases
 ├── frontend/                     # static showcase for Vercel
 ├── backend/                      # showcase API for Render, runs the CLI's memory package
