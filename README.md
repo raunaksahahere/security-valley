@@ -130,8 +130,9 @@ will refuse it.
 
 ### Use a model you host yourself
 
-[scripts/host-model.sh](scripts/host-model.sh) runs `gpt-oss-20b` on a Debian or Ubuntu computer with
-16 GB of RAM and shares it through a Cloudflare tunnel with a key. It prints three lines for `.env`.
+[scripts/host-model.sh](scripts/host-model.sh) runs a model on a Debian or Ubuntu computer and shares
+it through a Cloudflare tunnel with a key: `gpt-oss-20b` when 14 GB of RAM is free, otherwise
+`Qwen3-4B-Instruct-2507` in about 6 GB. It prints the lines to put in `.env`.
 Before the first scan, run `cli/.venv/bin/python scripts/warm-model.py` so the model caches the
 scanner's instructions in pieces, each well under Cloudflare's 100-second limit.
 
