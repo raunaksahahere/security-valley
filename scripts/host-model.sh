@@ -4,6 +4,8 @@
 # It picks the model from the free RAM: gpt-oss-20b (12.1 GB file) with 14 GB free,
 # otherwise Qwen3-4B-Instruct-2507 (2.5 GB file, about 6 GB in use).
 # Files go into ~/security-valley-model. Nothing is installed system-wide.
+# SV_GPU=vulkan runs the model on the built-in graphics (for example a Radeon 680M), which
+# reads prompts much faster than the processor. It needs: sudo apt install libvulkan1 mesa-vulkan-drivers
 set -euo pipefail
 
 DIR="${SV_MODEL_DIR:-$HOME/security-valley-model}"
@@ -11,6 +13,7 @@ PORT=8088
 
 LLAMA_TAG=b13171
 LLAMA_SHA=9dfd06783e12d2d03db426fa77497f380acea847b8b3ce1c24b9d6b11b401e9b
+LLAMA_VULKAN_SHA=40233e459624654c2d05cc4e43df51c3072be4ac255e3d83e69380fe1a2708b0
 CLOUDFLARED_VERSION=2026.12.0
 CLOUDFLARED_SHA=55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef
 
@@ -18,6 +21,12 @@ for tool in curl sha256sum tar openssl; do
   command -v "$tool" >/dev/null || { echo "Please install $tool first: sudo apt install $tool"; exit 1; }
 done
 [ "$(uname -m)" = x86_64 ] || { echo "This script is for x86-64 computers."; exit 1; }
+if [ "${SV_GPU:-}" = vulkan ]; then
+  ldconfig -p | grep -q libvulkan.so.1 || { echo "Please install Vulkan first: sudo apt install libvulkan1 mesa-vulkan-drivers"; exit 1; }
+  BUILD=vulkan BUILD_SHA=$LLAMA_VULKAN_SHA GPU_ARGS=(-ngl 99)
+else
+  BUILD=x64 BUILD_SHA=$LLAMA_SHA GPU_ARGS=()
+fi
 
 free_gb=$(awk '/MemAvailable/ { printf "%d", $2 / 1048576 }' /proc/meminfo)
 if [ "${SV_MODEL:-}" = gpt-oss-20b ] || { [ -z "${SV_MODEL:-}" ] && [ "$free_gb" -ge 14 ]; }; then
@@ -45,10 +54,13 @@ fetch() {  # url file sha256
   mv "$2.part" "$2"
 }
 
-fetch "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_TAG/llama-$LLAMA_TAG-bin-ubuntu-x64.tar.gz" llama.tar.gz "$LLAMA_SHA"
+fetch "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_TAG/llama-$LLAMA_TAG-bin-ubuntu-$BUILD.tar.gz" "llama-$BUILD.tar.gz" "$BUILD_SHA"
 fetch "https://github.com/cloudflare/cloudflared/releases/download/$CLOUDFLARED_VERSION/cloudflared-linux-amd64" cloudflared "$CLOUDFLARED_SHA"
 fetch "$MODEL_URL" "$MODEL.gguf" "$MODEL_SHA"
-[ -x "llama-$LLAMA_TAG/llama-server" ] || tar xzf llama.tar.gz
+# Each build gets its own folder, so switching between them never mixes their files
+mkdir -p "build-$BUILD"
+[ -n "$(find "build-$BUILD" -name llama-server -type f)" ] || tar xzf "llama-$BUILD.tar.gz" -C "build-$BUILD"
+SERVER=$(find "build-$BUILD" -name llama-server -type f | head -1)
 chmod +x cloudflared
 
 # The key stays the same between runs. Share it privately, never in a public chat or repo.
@@ -62,8 +74,8 @@ echo "Starting the model. Loading takes a minute or two."
 # so scripts/warm-model.py can reload it in seconds after a restart instead of rebuilding it.
 # Reading a prompt uses every processor thread (-tb); answering uses the default.
 mkdir -p slots
-"./llama-$LLAMA_TAG/llama-server" -m "$MODEL.gguf" --host 127.0.0.1 --port "$PORT" \
-  -c "$CONTEXT" -np 1 --jinja -fa on -ctk q8_0 -ctv q8_0 -tb "$(nproc)" \
+"./$SERVER" -m "$MODEL.gguf" --host 127.0.0.1 --port "$PORT" \
+  -c "$CONTEXT" -np 1 --jinja -fa on -ctk q8_0 -ctv q8_0 -tb "$(nproc)" "${GPU_ARGS[@]}" \
   --slot-save-path "$DIR/slots" --api-key-file api-key > server.log 2>&1 &
 server_pid=$!
 until curl -sf "http://127.0.0.1:$PORT/health" >/dev/null; do
