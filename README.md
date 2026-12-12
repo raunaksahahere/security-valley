@@ -29,6 +29,8 @@
 | Video (3 minutes) | To be added |
 | Live showcase | To be added |
 | Slides | [docs/slides.pdf](docs/slides.pdf) ([PowerPoint](docs/slides.pptx)) |
+| User guide | [docs/user-guide.pdf](docs/user-guide.pdf) |
+| Pitch | [docs/pitch.pdf](docs/pitch.pdf) |
 | Problem statement | PS-06 · Open Innovation ([all statements](https://www.buildathon.studio1hq.com/problem-statements)) |
 
 ## The problem
