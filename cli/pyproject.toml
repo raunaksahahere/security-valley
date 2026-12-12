@@ -2,7 +2,7 @@
 name = "securityvalley-cli"
 version = "0.3.5"
 description = "Security Valley - AI hackers for your apps, by TheVirtualValley"
-authors = ["TheVirtualValley"]
+authors = ["Raunak Saha", "Abhirup Sarkar"]
 readme = "README.md"
 homepage = "https://thevirtualvalley.com"
 license = "Apache-2.0"

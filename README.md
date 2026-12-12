@@ -184,4 +184,4 @@ Everything after that commit was built during the event: asset memory, the agent
 
 ## License
 
-[Apache 2.0](LICENSE)
+[Apache 2.0](LICENSE). Copyright 2026 Raunak Saha and Abhirup Sarkar.
