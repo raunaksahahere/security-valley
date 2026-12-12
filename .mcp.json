@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "geniffy": {
+      "type": "http",
+      "url": "https://api.geniffy.com/mcp"
+    }
+  }
+}

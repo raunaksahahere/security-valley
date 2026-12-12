@@ -1,0 +1,9 @@
+Security Valley
+Licensed under the Apache License, Version 2.0.
+
+The scanning agent in cli/ (agent loop, prompts, sandbox runtime and terminal UI) is
+derived from Strix, Copyright 2025 OmniSecure Inc., used under the Apache License 2.0:
+https://github.com/usestrix/strix
+
+The asset memory (cli/securityvalley/memory, cli/securityvalley/tools/asset_memory), the
+showcase (frontend/, backend/) and the demo shop (demo/) were written for Buildathon 2026.
