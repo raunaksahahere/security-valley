@@ -103,9 +103,12 @@ flowchart LR
 .
 ├── cli/                          # the product
 │   ├── securityvalley/memory/    # the only code that talks to Geniffy
-│   └── tests/
+│   ├── securityvalley/interface/ # commands, the full-screen UI, and --agent:
+│   │                             #   own_agent.py, agent_events.py, agent_bridge.py
+│   └── tests/                    # memory/ and interface/
 ├── docs/                         # slides, and proof that the coding agent uses Geniffy
-├── demo/shop.py                  # a deliberately vulnerable shop in three releases
+├── demo/shop.py                  # a deliberately vulnerable shop, one bug per release
+├── scripts/                      # host a model yourself, and warm its cache
 ├── frontend/                     # Next.js showcase for Vercel
 ├── backend/                      # showcase API for Render, runs the CLI's memory package
 └── .env.example                  # every key the CLI needs, no values
