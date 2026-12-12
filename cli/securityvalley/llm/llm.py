@@ -39,6 +39,22 @@ if api_base:
     litellm.api_base = api_base
 
 
+
+def sampling_args() -> dict[str, Any]:
+    """Optional limits for small self-hosted models, which can repeat themselves without end.
+
+    LLM_MAX_TOKENS caps each answer, LLM_TEMPERATURE sets the sampling temperature and
+    LLM_REPEAT_PENALTY is passed to llama.cpp's server. Unset means the provider's default.
+    """
+    args: dict[str, Any] = {}
+    if value := os.getenv("LLM_MAX_TOKENS"):
+        args["max_tokens"] = int(value)
+    if value := os.getenv("LLM_TEMPERATURE"):
+        args["temperature"] = float(value)
+    if value := os.getenv("LLM_REPEAT_PENALTY"):
+        args["extra_body"] = {"repeat_penalty": float(value)}
+    return args
+
 class LLMRequestFailedError(Exception):
     def __init__(self, message: str, details: str | None = None):
         super().__init__(message)
@@ -405,6 +421,8 @@ class LLM:
 
         if self._should_include_reasoning_effort():
             completion_args["reasoning_effort"] = "high"
+
+        completion_args.update(sampling_args())
 
         queue = get_global_queue()
         response = await queue.make_request(completion_args)
