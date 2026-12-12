@@ -36,8 +36,7 @@ include = [
   "README.md",
   "securityvalley/**/*.jinja",
   "securityvalley/**/*.xml",
-  "securityvalley/**/*.tcss",
-  "securityvalley/**/*.html"
+  "securityvalley/**/*.tcss"
 ]
 
 [tool.poetry.scripts]

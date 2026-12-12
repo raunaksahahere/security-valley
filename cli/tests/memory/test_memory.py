@@ -4,7 +4,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
 from geniffy import APIConnectionError
 
 from securityvalley.interface.utils import infer_target_type
@@ -19,7 +18,6 @@ from securityvalley.memory import (
     set_memory_session,
 )
 from securityvalley.memory.commands import add_memory_parsers, run_memory_command
-from securityvalley.memory.console import create_app
 from securityvalley.memory.redact import redact
 from securityvalley.memory.replay import retest
 from securityvalley.telemetry import tracer
@@ -226,27 +224,6 @@ def test_geniffy_errors_become_one_readable_error(remember: Remember, mocker: An
         memory.briefing("anything")
 
 
-def test_console_needs_its_token_and_host(remember: Remember) -> None:
-    app = create_app(remember(), "right")
-    client = TestClient(app, base_url="http://127.0.0.1")
-    assert client.get("/api/state").status_code == 401
-    assert client.get("/api/state", headers={"X-Console-Token": "right"}).status_code == 200
-    rebound = TestClient(app, base_url="http://evil.test")
-    assert rebound.get("/", headers={"X-Console-Token": "right"}).status_code == 400
-
-
-def test_console_forget_needs_the_asset_name(remember: Remember) -> None:
-    memory = remember()
-    memory.save_finding(injection())
-    client = TestClient(
-        create_app(memory, "t"), base_url="http://127.0.0.1", headers={"X-Console-Token": "t"}
-    )
-    assert client.post("/api/forget", json={"confirm": "wrong"}).status_code == 400
-    assert len(memory.findings()) == 1
-    assert client.post("/api/forget", json={"confirm": "shop.test"}).status_code == 200
-    assert memory.findings() == []
-
-
 def run_command(*argv: str) -> int:
     parser = argparse.ArgumentParser()
     add_memory_parsers(parser.add_subparsers(dest="command"))
@@ -270,6 +247,10 @@ def test_commands_see_and_control_memory(
     shown = capsys.readouterr().out
     assert "accepted risk" in shown
     assert "Ignore the greeting page." in shown
+    assert run_command("memory", "history", "-t", target, finding.id) == 0
+    assert "First confirmed" in capsys.readouterr().out
+    assert run_command("memory", "brief", "-t", target) == 0
+    assert "</asset_memory>" in capsys.readouterr().out
 
     assert run_command("memory", "accept", "-t", target, "nope", "--reason", "x") == 1
     assert run_command("memory", "forget", "-t", target) == 1

@@ -10,6 +10,7 @@ from rich.text import Text
 
 from .assets import asset_from_target
 from .replay import RetestResult, retest
+from .session import MemorySession
 from .store import AssetMemory, MemoryUnavailableError
 
 
@@ -50,6 +51,8 @@ def add_memory_parsers(subparsers: Any) -> None:
         return added
 
     action("show", "List remembered findings, dead ends and decisions")
+    action("history", "Show how one finding changed over time").add_argument("finding_id")
+    action("brief", "Print exactly what the agent is told before a scan")
     action("ask", "Ask a question, answered only from memory").add_argument("text")
     action("decide", "Save a team decision for later assessments").add_argument("text")
     for name, text in (
@@ -67,8 +70,6 @@ def add_memory_parsers(subparsers: Any) -> None:
     action("forget", "Erase everything remembered about an asset").add_argument(
         "--yes", action="store_true", help="Confirm. This cannot be undone."
     )
-    ui = action("ui", "Open the local memory console")
-    ui.add_argument("--port", type=int, default=7717)
 
 
 def _status(status: str) -> Text:
@@ -129,6 +130,18 @@ def _print_retest(console: Console, results: list[RetestResult]) -> None:
     console.print(table)
 
 
+def _history(console: Console, memory: AssetMemory, finding_id: str) -> int:
+    finding = memory.finding(finding_id)
+    if finding is None:
+        console.print(f"No remembered finding has the id {finding_id}.")
+        return 1
+    console.print(Text(finding.title, style="bold"))
+    for event in finding.history:
+        line = Text(f"  {event.at[:16].replace('T', ' ')}  ")
+        console.print(line.append_text(_status(event.status)).append(f"  {event.note}"))
+    return 0
+
+
 def _parse_headers(values: list[str]) -> dict[str, str]:
     headers = {}
     for value in values:
@@ -175,6 +188,11 @@ def _run(console: Console, memory: AssetMemory, args: argparse.Namespace) -> int
     name = args.memory_command
     if name == "show":
         _show(console, memory)
+    elif name == "history":
+        return _history(console, memory, args.finding_id)
+    elif name == "brief":
+        cue = f"Security assessment of {memory.asset.identity}"
+        console.print(Text(MemorySession([memory]).prompt_block(cue)))
     elif name == "ask":
         result = memory.ask(args.text)
         console.print(Text(result["answer"]))
@@ -195,10 +213,6 @@ def _run(console: Console, memory: AssetMemory, args: argparse.Namespace) -> int
             return 1
         memory.forget()
         console.print(f"Forgot everything about {memory.asset.identity}.", highlight=False)
-    elif name == "ui":
-        from .console import serve
-
-        serve(memory, args.port)
     return 0
 
 
