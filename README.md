@@ -199,18 +199,16 @@ To work on the site, use Node.js 20.9 or newer. With the backend running on port
 cd frontend && npm install && BACKEND_URL=http://127.0.0.1:8000 npm run dev
 ```
 
-## What existed before the Buildathon
+## Built during the Buildathon
 
-The scanning agent is earlier work, and it is derived from the open-source project
-[Strix](https://github.com/usestrix/strix) by OmniSecure Inc. (see [NOTICE](NOTICE)). It is all in
-the first commit, "Import pre-existing Security Valley code as baseline".
-
-Everything after that commit was built during the event: asset memory, the agent's memory tools,
-`retest`, the `memory` commands, the demo shop, the tests, and the showcase site and API.
+Everything in this repository was built from 12 to 19 December 2026, except the scanning agent:
+it was imported in the first commit and is derived from [Strix](https://github.com/usestrix/strix)
+(see [NOTICE](NOTICE)).
 
 ## Team
 
-[raunaksahahere](https://github.com/raunaksahahere)
+- Raunak Saha ([raunaksahahere](https://github.com/raunaksahahere))
+- Abhirup Sarkar ([abhirup-glich](https://github.com/abhirup-glich))
 
 ## License
 
