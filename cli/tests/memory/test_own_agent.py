@@ -9,7 +9,12 @@ from typing import Any
 
 import pytest
 
-from securityvalley.interface.own_agent import AgentError, agent_command, scan_with_own_agent
+from securityvalley.interface.own_agent import (
+    AgentError,
+    agent_command,
+    collect,
+    scan_with_own_agent,
+)
 from securityvalley.memory import AssetMemory, MemorySession
 
 
@@ -113,3 +118,19 @@ def test_agent_commands(monkeypatch: pytest.MonkeyPatch) -> None:
         agent_command("claude", [], non_interactive=True)
     with pytest.raises(AgentError, match="prompt"):
         agent_command("something", [], non_interactive=False)
+
+
+def test_a_follow_up_saves_only_what_is_new(
+    tmp_path: Path, shop: Callable[[int], str], remember: Callable[..., AssetMemory]
+) -> None:
+    session = MemorySession([remember(shop(1))])
+    results = tmp_path / "results.jsonl"
+    results.write_text(json.dumps(REAL) + "\n")
+    first = collect(results, session)
+    assert (len(first.findings), first.lines) == (1, 1)
+
+    with results.open("a") as f:
+        f.write(json.dumps({**REAL, "title": "IDOR", "category": "idor"}) + "\n")
+    second = collect(results, session, first.lines)
+    assert [f.title for f in second.findings] == ["IDOR"]
+    assert collect(results, session, second.lines).findings == []

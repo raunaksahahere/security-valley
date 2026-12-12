@@ -25,11 +25,11 @@ from securityvalley.memory import (
     MemoryUnavailableError,
     ReplayCheck,
 )
-from securityvalley.memory.replay import SAFE_METHODS, proof_holds, retest
+from securityvalley.memory.replay import SAFE_METHODS, RetestResult, proof_holds, retest
 
 
 RESULTS = "results.jsonl"
-_PROMPT = "Read task.md in the current directory and carry out the security assessment in it."
+PROMPT = "Read task.md in the current directory and carry out the security assessment in it."
 _PRIVATE = ("GENIFFY_API_KEY", "LLM_API_KEY", "PERPLEXITY_API_KEY")
 _CODEX_SANDBOX = ["-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true"]
 
@@ -122,9 +122,10 @@ class Outcome:
     dead_ends: int = 0
     retests: int = 0
     rejected: list[str] = field(default_factory=list)
+    lines: int = 0  # how much of the file was read, to pass as skip_lines next time
 
 
-def agent_command(agent: str, code_dirs: list[str], *, non_interactive: bool) -> list[str]:
+def agent_command(agent: str, sources: list[str], *, non_interactive: bool) -> list[str]:
     """The command for a known agent, or for any other one given as 'command {prompt}'."""
     if agent == "claude":
         if non_interactive:
@@ -133,15 +134,15 @@ def agent_command(agent: str, code_dirs: list[str], *, non_interactive: bool) ->
                 "Claude Code runs only interactively here. Leave out -n, or use an API key "
                 "with SECURITYVALLEY_LLM and no --agent."
             )
-        command = ["claude", _PROMPT]
+        command = ["claude", PROMPT]
         # After the prompt, because --add-dir takes every word that follows it.
-        if code_dirs:
-            command += ["--add-dir", *code_dirs]
+        if sources:
+            command += ["--add-dir", *sources]
     elif agent == "codex":
         head = ["codex", "exec", "--skip-git-repo-check"] if non_interactive else ["codex"]
-        command = [*head, *_CODEX_SANDBOX, _PROMPT]
+        command = [*head, *_CODEX_SANDBOX, PROMPT]
     elif "{prompt}" in agent:
-        command = [word.replace("{prompt}", _PROMPT) for word in shlex.split(agent)]
+        command = [word.replace("{prompt}", PROMPT) for word in shlex.split(agent)]
     else:
         raise AgentError("--agent is 'claude', 'codex' or a command such as 'my-agent {prompt}'.")
 
@@ -167,12 +168,48 @@ def build_task(
     )
 
 
+def agent_env() -> dict[str, str]:
+    """Our environment without the keys the agent has no use for."""
+    return {name: value for name, value in os.environ.items() if name not in _PRIVATE}
+
+
+def code_dirs(targets_info: list[dict[str, Any]]) -> list[str]:
+    """Where the source code of the targets is on this computer, if it is."""
+    details = [target["details"] for target in targets_info]
+    found = [d.get("cloned_repo_path") or d.get("target_path") for d in details]
+    return [path for path in found if path]
+
+
+def prepare(
+    targets_info: list[dict[str, Any]],
+    run_name: str,
+    session: MemorySession | None,
+    instruction: str | None = None,
+) -> tuple[Path, list[RetestResult]]:
+    """Replay what is remembered, then write the task. Returns the run directory and the replays.
+
+    Every scan with an agent is prepare(), then the agent, then collect().
+    """
+    run_dir = Path("securityvalley_runs").absolute() / run_name
+    if (run_dir / RESULTS).exists():
+        raise AgentError(f"{run_dir / RESULTS} already exists. Choose another --run-name.")
+    replayed = [
+        result
+        for memory in (session.memories if session else [])
+        if memory.asset.base_url is not None
+        for result in retest(memory)
+    ]
+    run_dir.mkdir(parents=True, exist_ok=True)
+    task = build_task(targets_info, session, instruction)
+    (run_dir / "task.md").write_text(task, encoding="utf-8")
+    return run_dir, replayed
+
+
 def _run_agent(command: list[str], cwd: Path) -> int:
-    env = {name: value for name, value in os.environ.items() if name not in _PRIVATE}
     # Ctrl-C belongs to the agent. If it also stopped us, its results would be lost.
     before = signal.signal(signal.SIGINT, lambda *_: None)
     try:
-        return subprocess.run(command, cwd=cwd, env=env, check=False).returncode  # noqa: S603
+        return subprocess.run(command, cwd=cwd, env=agent_env(), check=False).returncode  # noqa: S603
     except OSError as e:
         raise AgentError(f"The agent did not start: {e}") from e
     finally:
@@ -193,13 +230,18 @@ def _save_finding(line: _FindingLine, session: MemorySession | None, outcome: Ou
     outcome.findings.append(finding)
 
 
-def collect(results: Path, session: MemorySession | None) -> Outcome:
-    """Check and save each line. One bad line never costs the others."""
-    outcome = Outcome()
+def collect(  # noqa: PLR0912
+    results: Path, session: MemorySession | None, skip_lines: int = 0
+) -> Outcome:
+    """Check and save each line after the first skip_lines. One bad line costs no other."""
+    outcome = Outcome(lines=skip_lines)
     if not results.is_file():
         return outcome
     text = results.read_text(encoding="utf-8", errors="replace")
-    for number, raw in enumerate(text.split("\n"), 1):
+    for number, raw in enumerate(text.rstrip("\n").split("\n"), 1):
+        if number <= skip_lines:
+            continue
+        outcome.lines = number
         if not raw.strip():
             continue
         try:
@@ -235,19 +277,6 @@ def collect(results: Path, session: MemorySession | None) -> Outcome:
     return outcome
 
 
-def _replay_known(console: Console, session: MemorySession) -> bool:
-    """Retest what is remembered before the agent starts. Returns whether any bug still works."""
-    vulnerable = False
-    for memory in session.memories:
-        if memory.asset.base_url is None:
-            continue
-        for result in retest(memory):
-            if result.outcome in ("vulnerable", "not_reproduced"):
-                console.print(Text(f"  {result.after.replace('_', ' ')}: {result.finding.title}"))
-            vulnerable |= result.outcome == "vulnerable"
-    return vulnerable
-
-
 def _report(console: Console, outcome: Outcome, results: Path, *, saved: bool) -> None:
     for finding in outcome.findings:
         console.print(Text(f"  {finding.severity}: {finding.title} ({finding.status})"))
@@ -273,27 +302,13 @@ def scan_with_own_agent(
 ) -> int:
     """Run one assessment. Returns 2 when a bug was found, 1 when it failed, otherwise 0."""
     console = Console()
-    run_dir = Path("securityvalley_runs") / run_name
-    results = run_dir / RESULTS
-    code_dirs = [
-        path
-        for target in targets_info
-        if (
-            path := target["details"].get("cloned_repo_path")
-            or target["details"].get("target_path")
-        )
-    ]
+    results = Path("securityvalley_runs").absolute() / run_name / RESULTS
     try:
-        command = agent_command(agent, code_dirs, non_interactive=non_interactive)
-        if results.exists():
-            raise AgentError(  # noqa: TRY301
-                f"{results} already exists. Choose another --run-name."
-            )
-        vulnerable = _replay_known(console, session) if session else False
-        run_dir.mkdir(parents=True, exist_ok=True)
-        (run_dir / "task.md").write_text(
-            build_task(targets_info, session, instruction), encoding="utf-8"
-        )
+        command = agent_command(agent, code_dirs(targets_info), non_interactive=non_interactive)
+        run_dir, replayed = prepare(targets_info, run_name, session, instruction)
+        for result in replayed:
+            if result.outcome in ("vulnerable", "not_reproduced"):
+                console.print(Text(f"  {result.after.replace('_', ' ')}: {result.finding.title}"))
         console.print("Starting your agent. Exit it when it is done, and the results are saved.")
         code = _run_agent(command, run_dir)
         outcome = collect(results, session)
@@ -307,7 +322,7 @@ def scan_with_own_agent(
         return 1
 
     _report(console, outcome, results, saved=session is not None)
-    if vulnerable or outcome.findings:
+    if outcome.findings or any(result.outcome == "vulnerable" for result in replayed):
         return 2
     if code or not results.exists():
         console.print(Text(f"The agent exited with {code}. This does not mean the target is safe."))
