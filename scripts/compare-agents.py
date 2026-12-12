@@ -162,6 +162,7 @@ def main() -> None:
     parser.add_argument("--releases", type=int, nargs="+", default=[1, 2, 3, 4, 5])
     parser.add_argument("--memory", choices=("on", "off", "both"), default="both")
     parser.add_argument("--repeats", type=int, default=1)
+    parser.add_argument("--first-repeat", type=int, default=1, help="number of the first repeat")
     parser.add_argument("--geniffy", action="store_true", help="use real Geniffy")
     parser.add_argument("--out", type=Path, required=True, help="directory for results and logs")
     parser.add_argument("--summary", action="store_true", help="only print medians from --out")
@@ -181,7 +182,7 @@ def main() -> None:
     else:
         new_store = FakeGeniffy
 
-    for repeat in range(1, args.repeats + 1):
+    for repeat in range(args.first_repeat, args.first_repeat + args.repeats):
         for spec in args.agents:
             for memory in ("on", "off") if args.memory == "both" else (args.memory,):
                 series = f"compare-{secrets.token_hex(3)}"
