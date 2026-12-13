@@ -28,7 +28,7 @@
 | --- | --- |
 | Video (3 minutes) | To be added |
 | Live showcase | To be added |
-| Slides | [docs/slides.pptx](docs/slides.pptx) |
+| Slides | [docs/slides.pdf](docs/slides.pdf) ([PowerPoint](docs/slides.pptx)) |
 | Memory on vs off, Haiku vs Sonnet | raw runs in [docs/results/comparison.jsonl](docs/results/comparison.jsonl) |
 | Problem statement | PS-06 · Open Innovation ([all statements](https://www.buildathon.studio1hq.com/problem-statements)) |
 
@@ -87,6 +87,8 @@ an LLM, so the count is repeatable. Savings in a full agent scan have not been m
 
 ## How it works
 
+![How Security Valley works](docs/architecture.png)
+
 ```mermaid
 flowchart LR
   you([You]) --> cli[securityvalley CLI]
@@ -107,7 +109,7 @@ flowchart LR
 │   ├── securityvalley/interface/ # commands, the full-screen UI, and --agent:
 │   │                             #   own_agent.py, agent_events.py, agent_bridge.py
 │   └── tests/                    # memory/ and interface/
-├── docs/                         # slides, and proof that the coding agent uses Geniffy
+├── docs/                         # slides, architecture diagram, and proof that the coding agent uses Geniffy
 ├── demo/shop.py                  # a deliberately vulnerable shop in five releases
 ├── scripts/                      # host a model yourself, and warm its cache
 ├── frontend/                     # Next.js showcase for Vercel
