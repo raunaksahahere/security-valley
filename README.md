@@ -2,6 +2,10 @@
   <img src="https://www.buildathon.studio1hq.com/brand-kit/readme-banner.jpg" alt="Buildathon 2026 by Studio1" width="100%" />
 </p>
 
+<p align="center">
+  <img src="frontend/public/logo-mark.svg" alt="Security Valley logo: a padlock made of two V's around a keyhole" width="120" />
+</p>
+
 <h1 align="center">Security Valley</h1>
 
 <p align="center">AI pentesting that remembers every assessment, inside the coding agent you already use.</p>

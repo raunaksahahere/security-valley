@@ -17,12 +17,36 @@
       .labo { font-size: 15px; fill: #c4500d; font-weight: 600; letter-spacing: 1px; }
       .line { stroke: #3d3a36; stroke-width: 2; fill: none; }
       .lineo { stroke: #f26a1b; stroke-width: 2.5; fill: none; stroke-dasharray: 9 6; }
-      .code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 17px; fill: #f5ff7d; }
+      .code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 17px; fill: #ffb21a; }
     </style>
   </defs>
   <rect width="1600" height="900" fill="#f8f6f2"/>
 
   <text x="60" y="66" class="k">SECURITY VALLEY · ARCHITECTURE</text>
+  <svg x="1460" y="36" width="84" height="70" viewBox="0 0 560 470">
+  <defs>
+    <linearGradient id="mk-steel" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#a7a9b0"/><stop offset=".45" stop-color="#6b6d74"/><stop offset="1" stop-color="#2f3035"/>
+    </linearGradient>
+    <linearGradient id="mk-arc" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8e9097"/><stop offset="1" stop-color="#36373c"/>
+    </linearGradient>
+    <linearGradient id="mk-ember" x1="1" y1="0" x2="0.1" y2="1">
+      <stop offset="0" stop-color="#ffb21a"/><stop offset=".5" stop-color="#ff7a0a"/><stop offset="1" stop-color="#ff4a00"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#101012" stroke-width="5" stroke-linejoin="round">
+    <path fill="url(#mk-arc)" d="M120 187V167A155 155 0 0 1 430 167V187H373V167A98 98 0 0 0 177 167V187Z"/>
+    <path fill="url(#mk-steel)" d="M10 203H85L186 357 113 203H205L272 335 178 462Z"/>
+    <path fill="url(#mk-ember)" d="M540 203H465L364 357 437 203H345L278 335 372 462Z"/>
+    <path fill="url(#mk-ember)" d="M275 196a22 22 0 0 1 11 41l7 53h-36l7-53a22 22 0 0 1 11-41Z"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2">
+    <path d="M18 208H80M121 208H200"/>
+    <path d="M471 208H532M350 208H430"/>
+  </g>
+</svg>
+
   <text x="60" y="110" font-size="38" fill="#0d0d0c" font-weight="600">Your agent tests. Security Valley remembers.</text>
 
   <!-- People's side -->
@@ -38,7 +62,7 @@
   <text x="126" y="668" class="s">dashboard, history, setup, demo</text>
 
   <!-- Clerk -->
-  <rect x="620" y="140" width="400" height="90" rx="20" fill="#f5ff7d" stroke="#d9df5a" stroke-width="1.5"/>
+  <rect x="620" y="140" width="400" height="90" rx="20" fill="#ffe3b8" stroke="#f5b25c" stroke-width="1.5"/>
   <text x="646" y="178" class="t">Clerk</text>
   <text x="646" y="206" font-size="17" fill="#3a3d00">email and password · OAuth with PKCE</text>
   <path class="line" d="M290 358 V185 H616" marker-end="url(#a)"/>
