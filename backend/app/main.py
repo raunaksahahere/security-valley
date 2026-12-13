@@ -1,30 +1,40 @@
-"""Showcase API for Render: lets a visitor watch the CLI's memory work across sessions."""
+"""The Security Valley API on Render.
 
-import hashlib
-import re
-import secrets
+- /mcp: the MCP server, for coding agents signed in through Clerk.
+- /api/account and /api/assets: what a signed-in person sees on the website.
+- /api/assess and friends: the showcase, where a signed-in visitor watches memory work.
+"""
+
+import logging
 import threading
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+import httpx
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from shop import make_server
+from starlette.routing import Route
 
 from securityvalley.memory import Asset, AssetMemory, MemoryUnavailableError
+from securityvalley.memory.account import Account, workspace_for
 from securityvalley.memory.store import get_client
 
+from .auth import WebsiteUser, get_verifier
+from .mcp_server import SignedIn, new_session_manager, protected_resource
 from .probes import assess
+
+
+logger = logging.getLogger(__name__)
 
 
 SPACE_PREFIX = "sv_showcase_"
 KEEP_SECONDS = 24 * 3600
-MAX_SESSIONS_PER_DAY = 200
 MAX_ACTIONS_PER_DAY = 1500
-_SESSION = re.compile(r"(\d{10})\.([\w-]{32})")
 
 
 class DailyLimit:
@@ -40,7 +50,7 @@ class DailyLimit:
             if today != self._day:
                 self._day, self._used = today, 0
             if self._used >= self._most:
-                raise HTTPException(429, "The showcase is at its limit for today. Try the CLI.")
+                raise HTTPException(429, "Security Valley is at its limit for today.")
             self._used += 1
 
 
@@ -56,13 +66,24 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         shops[release] = f"http://127.0.0.1:{server.server_port}"
         servers.append(server)
-    yield
+    threading.Thread(target=forget_expired, daemon=True).start()
+    async with new_session_manager().run():
+        yield
     for server in servers:
         server.shutdown()
 
 
-app = FastAPI(title="Security Valley showcase", lifespan=lifespan)
-sessions_today = DailyLimit(MAX_SESSIONS_PER_DAY)
+app = FastAPI(title="Security Valley", lifespan=lifespan)
+# Every call carries a bearer token and no cookies, so any origin may ask. MCP clients that
+# run in a browser need this for the sign-in metadata.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Mcp-Protocol-Version", "Mcp-Session-Id"],
+    expose_headers=["WWW-Authenticate", "Mcp-Session-Id"],
+)
+app.router.routes.append(Route("/mcp", endpoint=SignedIn(), methods=["GET", "POST", "DELETE"]))
 actions_today = DailyLimit(MAX_ACTIONS_PER_DAY)
 
 
@@ -71,18 +92,10 @@ def memory_unavailable(_request: Request, _error: MemoryUnavailableError) -> JSO
     return JSONResponse({"detail": "Geniffy did not answer. Try again shortly."}, status_code=502)
 
 
-def _space(session: str) -> str:
-    match = _SESSION.fullmatch(session)
-    if match is None or int(match[1]) < time.time() - KEEP_SECONDS:
-        raise HTTPException(401, "This showcase session has ended. Start a new one.")
-    # The session is the visitor's secret, so only its hash is used as a name.
-    return f"{SPACE_PREFIX}{match[1]}_{hashlib.sha256(session.encode()).hexdigest()[:24]}"
-
-
-def visitor_space(x_showcase_session: Annotated[str, Header()] = "") -> str:
-    space = _space(x_showcase_session)
+def visitor_space(user: WebsiteUser) -> str:
+    """Each signed-in visitor gets one showcase space of their own."""
     actions_today.take()
-    return space
+    return f"{SPACE_PREFIX}{workspace_for(user)}"
 
 
 VisitorSpace = Annotated[str, Depends(visitor_space)]
@@ -94,14 +107,18 @@ def open_memory(space: str, release: int = 1) -> AssetMemory:
 
 
 def forget_expired() -> None:
-    client = get_client()
-    for held in client.spaces():
-        name = str(held.get("space") or "")
-        created = name.removeprefix(SPACE_PREFIX).split("_")[0]
-        if not name.startswith(SPACE_PREFIX) or not created.isdecimal():
-            continue
-        if int(created) < time.time() - KEEP_SECONDS:
-            client.forget_space(name)
+    """Erase the anonymous showcase spaces from before sign-in, once they are a day old."""
+    try:
+        client = get_client()
+        for held in client.spaces():
+            name = str(held.get("space") or "")
+            created = name.removeprefix(SPACE_PREFIX).split("_")[0]
+            if not name.startswith(SPACE_PREFIX) or not created.isdecimal():
+                continue
+            if int(created) < time.time() - KEEP_SECONDS:
+                client.forget_space(name)
+    except Exception:
+        logger.warning("Could not erase old showcase spaces", exc_info=True)
 
 
 class AssessBody(BaseModel):
@@ -118,11 +135,89 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/api/sessions")
-def start_session() -> dict[str, str]:
-    sessions_today.take()
-    forget_expired()
-    return {"session": f"{int(time.time())}.{secrets.token_urlsafe(24)}"}
+# Sign-in for agents. Clerk issues the tokens and this server only checks them.
+
+
+@app.get("/.well-known/oauth-protected-resource")
+@app.get("/.well-known/oauth-protected-resource/mcp")
+def resource_metadata() -> dict[str, Any]:
+    return protected_resource()
+
+
+_issuer_metadata: dict[str, Any] = {}
+
+
+@app.get("/.well-known/oauth-authorization-server")
+def issuer_metadata() -> dict[str, Any]:
+    """Clerk's metadata, for MCP clients that still look for it on the server's own host."""
+    if not _issuer_metadata:
+        issuer = get_verifier().settings.issuer
+        if not issuer:
+            raise HTTPException(503, "Sign-in is not set up on this server.")
+        try:
+            response = httpx.get(f"{issuer}/.well-known/oauth-authorization-server", timeout=10)
+            response.raise_for_status()
+        except httpx.HTTPError as e:
+            raise HTTPException(502, "Clerk did not answer. Try again shortly.") from e
+        _issuer_metadata.update(response.json())
+    return _issuer_metadata
+
+
+# The signed-in person's own memory, for the website
+
+
+def _owned(account: Account, space: str) -> AssetMemory:
+    memory = account.owned(space)
+    if memory is None:
+        raise HTTPException(404, "No such asset in your memory.")
+    return memory
+
+
+@app.get("/api/account")
+def show_account(user: WebsiteUser) -> dict[str, Any]:
+    actions_today.take()
+    account = Account(user)
+    return {
+        "mcp_url": get_verifier().settings.mcp_url,
+        "assets": [entry.model_dump() for entry in account.assets()],
+        "activity": [event.model_dump() for event in account.activity(50)],
+    }
+
+
+@app.get("/api/assets/{space}")
+def show_asset(space: str, user: WebsiteUser) -> dict[str, Any]:
+    actions_today.take()
+    memory = _owned(Account(user), space)
+    return {"asset": memory.asset.identity, "base_url": memory.asset.base_url, **_memory(memory)}
+
+
+@app.post("/api/assets/{space}/forget")
+def forget_asset(space: str, user: WebsiteUser) -> dict[str, bool]:
+    actions_today.take()
+    account = Account(user)
+    memory = _owned(account, space)
+    account.drop(space)
+    account.log("forget", memory.asset.identity, "Erased from the website")
+    return {"forgotten": True}
+
+
+def _memory(memory: AssetMemory) -> dict[str, Any]:
+    return {
+        "findings": [
+            f.model_dump(
+                include={"id", "title", "severity", "status", "endpoint", "category", "history"}
+            )
+            for f in memory.findings()
+        ],
+        "dead_ends": [
+            d.model_dump(include={"id", "area", "attempted", "reason", "retry_when"})
+            for d in memory.dead_ends()
+        ],
+        "decisions": [d.model_dump(include={"id", "text", "at"}) for d in memory.decisions()],
+    }
+
+
+# The showcase
 
 
 @app.post("/api/assess")

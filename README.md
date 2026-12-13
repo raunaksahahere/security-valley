@@ -196,10 +196,22 @@ Only test systems you own or have written permission to test.
 cd cli && pip install "pytest<9" pytest-asyncio pytest-cov pytest-mock && python -m pytest
 ```
 
+The backend and its MCP server have their own environment:
+
+```bash
+cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt "pytest<9"
+.venv/bin/python -m pytest tests
+```
+
 ### Deploy the showcase
 
-1. **Render:** create a Blueprint from [render.yaml](render.yaml) and enter `GENIFFY_API_KEY`.
-2. **Vercel:** import the repository with `frontend` as the root directory. If Render gave the
+1. **Clerk:** create an application with only email and password sign-in. Under
+   **OAuth applications → Settings**, turn on dynamic client registration and **Include
+   Audience**, and keep JWT access tokens. Coding agents sign in through it.
+2. **Render:** create a Blueprint from [render.yaml](render.yaml) and enter `GENIFFY_API_KEY`,
+   `CLERK_ISSUER` (Clerk's Frontend API URL), `PUBLIC_URL` (the service's own address) and
+   `ALLOWED_ORIGINS` (the website's address). The MCP server is then at `PUBLIC_URL/mcp`.
+3. **Vercel:** import the repository with `frontend` as the root directory. If Render gave the
    service another address, set it as `BACKEND_URL` before building.
 
 To work on the site, use Node.js 20.9 or newer. With the backend running on port 8000:

@@ -1,4 +1,4 @@
-# Render blueprint for the showcase API. Set GENIFFY_API_KEY in the Render dashboard.
+# Render blueprint for the Security Valley API and MCP server. Fill the values in the dashboard.
 services:
   - type: web
     name: security-valley-showcase
@@ -9,4 +9,13 @@ services:
     healthCheckPath: /health
     envVars:
       - key: GENIFFY_API_KEY
+        sync: false
+      # Clerk's Frontend API URL, such as https://clerk.example.com
+      - key: CLERK_ISSUER
+        sync: false
+      # This service's own address, such as https://security-valley-showcase.onrender.com
+      - key: PUBLIC_URL
+        sync: false
+      # The website's address on Vercel
+      - key: ALLOWED_ORIGINS
         sync: false

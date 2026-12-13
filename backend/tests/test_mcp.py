@@ -1,0 +1,215 @@
+"""The MCP server: sign-in, the tools, and what the website shows afterwards."""
+
+import json
+from typing import Any
+
+from conftest import PUBLIC_URL, Signer
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
+
+from app import mcp_server
+
+
+SHOP = "https://shop.example"
+ACCEPT = "application/json, text/event-stream"
+
+
+def call(client: TestClient, headers: dict[str, str], tool: str, **arguments: Any) -> Any:
+    response = client.post(
+        "/mcp",
+        headers={**headers, "Accept": ACCEPT},
+        json={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": tool, "arguments": arguments},
+        },
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()["result"]
+    text = result["content"][0]["text"] if result["content"] else ""
+    if result.get("isError"):
+        raise AssertionError(text)
+    if "structuredContent" in result:
+        content = result["structuredContent"]
+        return content.get("result", content)
+    return text
+
+
+def test_without_a_token_the_client_is_sent_to_sign_in(client: TestClient) -> None:
+    response = client.post("/mcp", json={}, headers={"Accept": ACCEPT})
+    assert response.status_code == 401
+    challenge = response.headers["www-authenticate"]
+    assert f'resource_metadata="{PUBLIC_URL}/.well-known/oauth-protected-resource/mcp"' in challenge
+
+    metadata = client.get("/.well-known/oauth-protected-resource/mcp").json()
+    assert metadata["resource"] == f"{PUBLIC_URL}/mcp"
+    assert metadata["authorization_servers"] == ["https://clerk.test"]
+
+
+def test_only_access_tokens_for_this_server_are_accepted(
+    client: TestClient, signer: Signer
+) -> None:
+    stranger = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    refused = [
+        signer.website(),  # a website session cannot call tools
+        signer.agent(aud="https://other.test/mcp"),
+        signer.agent(iss="https://evil.test"),
+        signer.agent(exp=0),
+        {"Authorization": f"Bearer {signer.token('at+jwt', private=stranger, sub='u')}"},
+    ]
+    for headers in refused:
+        response = client.post("/mcp", json={}, headers={**headers, "Accept": ACCEPT})
+        assert response.status_code == 401, headers
+
+
+def test_tools_are_listed_for_a_signed_in_agent(client: TestClient, signer: Signer) -> None:
+    response = client.post(
+        "/mcp",
+        headers={**signer.agent(), "Accept": ACCEPT},
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+    )
+    names = {tool["name"] for tool in response.json()["result"]["tools"]}
+    assert {"scan", "retest", "record_finding", "record_retest", "recall", "forget"} <= names
+
+
+def test_a_regression_is_remembered_across_scans(client: TestClient, signer: Signer) -> None:
+    agent = signer.agent()
+    task = call(client, agent, "scan", target=SHOP)
+    assert "first assessment" in task
+
+    check = {"path": "/search?q='", "expect_status": 500, "expect_contains": "syntax"}
+    saved = call(
+        client,
+        agent,
+        "record_finding",
+        target=SHOP,
+        title="SQL injection in search",
+        severity="high",
+        category="sql-injection",
+        endpoint="GET /search",
+        check=check,
+    )
+    finding_id = saved["id"]
+    call(
+        client,
+        agent,
+        "record_dead_end",
+        target=SHOP,
+        area="GET /product",
+        attempted="IDOR on id",
+        reason="ids are checked against the session",
+    )
+
+    handed_out = call(client, agent, "retest", target=SHOP)
+    assert handed_out["base_url"] == SHOP
+    assert handed_out["checks"][0]["check"]["path"] == "/search?q='"
+
+    fixed = call(
+        client,
+        agent,
+        "record_retest",
+        target=SHOP,
+        finding_id=finding_id,
+        still_vulnerable=False,
+        evidence="now answers 200",
+    )
+    back = call(
+        client,
+        agent,
+        "record_retest",
+        target=SHOP,
+        finding_id=finding_id,
+        still_vulnerable=True,
+        evidence="500 with a syntax error again",
+    )
+    assert (fixed["after"], back["after"]) == ("fixed", "regressed")
+
+    recalled = call(client, agent, "recall", target=SHOP)
+    assert "[regressed]" in recalled
+    assert "IDOR on id" in recalled
+
+
+def test_people_never_see_each_others_assets(client: TestClient, signer: Signer) -> None:
+    call(client, signer.agent("user_a"), "decide", target=SHOP, text="Staging only.")
+    assert call(client, signer.agent("user_a"), "list_assets")
+    assert call(client, signer.agent("user_b"), "list_assets") == []
+    assert "Staging only." not in call(client, signer.agent("user_b"), "recall", target=SHOP)
+
+
+def test_forget_needs_confirmation(client: TestClient, signer: Signer) -> None:
+    agent = signer.agent()
+    call(client, agent, "decide", target=SHOP, text="Keep this.")
+    response = client.post(
+        "/mcp",
+        headers={**agent, "Accept": ACCEPT},
+        json={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": "forget", "arguments": {"target": SHOP}},
+        },
+    )
+    assert response.json()["result"]["isError"]
+    call(client, agent, "forget", target=SHOP, confirm=True)
+    assert call(client, agent, "list_assets") == []
+
+
+def test_only_web_addresses_are_assets(client: TestClient, signer: Signer) -> None:
+    response = client.post(
+        "/mcp",
+        headers={**signer.agent(), "Accept": ACCEPT},
+        json={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": "recall", "arguments": {"target": "file:///etc/passwd"}},
+        },
+    )
+    assert response.json()["result"]["isError"]
+
+
+def test_website_shows_history_and_assets(client: TestClient, signer: Signer) -> None:
+    agent, site = signer.agent(), signer.website()
+    call(client, agent, "scan", target=SHOP)
+    call(
+        client,
+        agent,
+        "record_finding",
+        target=SHOP,
+        title="Reflected XSS",
+        severity="medium",
+        details="token=abc123secretvalue in the page",
+    )
+
+    account = client.get("/api/account", headers=site).json()
+    assert account["mcp_url"] == f"{PUBLIC_URL}/mcp"
+    assert [a["identity"] for a in account["assets"]] == ["shop.example"]
+    assert [e["action"] for e in account["activity"]] == ["finding", "scan"]
+
+    space = account["assets"][0]["space"]
+    detail = client.get(f"/api/assets/{space}", headers=site).json()
+    assert detail["findings"][0]["title"] == "Reflected XSS"
+    assert "abc123secretvalue" not in json.dumps(detail)
+
+    other = signer.website("user_b")
+    assert client.get(f"/api/assets/{space}", headers=other).status_code == 404
+    assert client.post(f"/api/assets/{space}/forget", headers=other).status_code == 404
+    assert client.post(f"/api/assets/{space}/forget", headers=site).json() == {"forgotten": True}
+    assert client.get("/api/account", headers=site).json()["assets"] == []
+
+
+def test_daily_call_limit(client: TestClient, signer: Signer, monkeypatch: Any) -> None:
+    monkeypatch.setattr(mcp_server, "calls_today", mcp_server.DailyCalls(1))
+    call(client, signer.agent(), "list_assets")
+    response = client.post(
+        "/mcp",
+        headers={**signer.agent(), "Accept": ACCEPT},
+        json={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": "list_assets", "arguments": {}},
+        },
+    )
+    assert response.json()["result"]["isError"]

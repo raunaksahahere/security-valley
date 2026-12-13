@@ -1,38 +1,11 @@
-"""Run from the repository root: cli/.venv/bin/python -m pytest backend/tests --no-cov"""
-
-import sys
-import time
-from collections.abc import Iterator
-from pathlib import Path
+"""The showcase, now for signed-in visitors only."""
 
 import pytest
+from conftest import Signer
 from fastapi.testclient import TestClient
+from tests.memory.conftest import FakeGeniffy
 
-
-ROOT = Path(__file__).parents[2]
-sys.path[:0] = [str(ROOT / "demo"), str(ROOT / "backend"), str(ROOT / "cli")]
-
-from app import main  # noqa: E402
-from tests.memory.conftest import FakeGeniffy  # noqa: E402
-
-
-@pytest.fixture
-def geniffy(monkeypatch: pytest.MonkeyPatch) -> FakeGeniffy:
-    fake = FakeGeniffy()
-    fake.spaces = lambda: [{"space": name} for name in fake._spaces]
-    monkeypatch.setattr(main, "get_client", lambda: fake)
-    monkeypatch.setattr("securityvalley.memory.store.get_client", lambda: fake)
-    return fake
-
-
-@pytest.fixture
-def client(geniffy: FakeGeniffy) -> Iterator[TestClient]:
-    with TestClient(main.app) as test_client:
-        yield test_client
-
-
-def start(client: TestClient) -> dict[str, str]:
-    return {"X-Showcase-Session": client.post("/api/sessions").json()["session"]}
+from app import main
 
 
 def assess(client: TestClient, headers: dict[str, str], release: int, memory: bool = True) -> dict:
@@ -40,8 +13,10 @@ def assess(client: TestClient, headers: dict[str, str], release: int, memory: bo
     return client.post("/api/assess", json=body, headers=headers).json()
 
 
-def test_memory_finds_the_regression_with_fewer_requests(client: TestClient) -> None:
-    visitor = start(client)
+def test_memory_finds_the_regression_with_fewer_requests(
+    client: TestClient, signer: Signer
+) -> None:
+    visitor = signer.website()
     first = assess(client, visitor, 1)
     assess(client, visitor, 2)
     third = assess(client, visitor, 3)
@@ -52,8 +27,8 @@ def test_memory_finds_the_regression_with_fewer_requests(client: TestClient) -> 
     assert not any("regressed" in line["text"] for line in without["lines"])
 
 
-def test_visitors_are_separate_and_can_be_forgotten(client: TestClient) -> None:
-    first, second = start(client), start(client)
+def test_visitors_are_separate_and_can_be_forgotten(client: TestClient, signer: Signer) -> None:
+    first, second = signer.website("user_a"), signer.website("user_b")
     assess(client, first, 1)
     assert client.get("/api/memory", headers=first).json()["findings"]
     assert client.get("/api/memory", headers=second).json()["findings"] == []
@@ -61,26 +36,34 @@ def test_visitors_are_separate_and_can_be_forgotten(client: TestClient) -> None:
     assert client.get("/api/memory", headers=first).json()["findings"] == []
 
 
-def test_missing_or_expired_session_is_refused(client: TestClient) -> None:
-    expired = f"{int(time.time()) - main.KEEP_SECONDS - 5}.{'a' * 32}"
-    for session in ("", "nonsense", expired):
-        headers = {"X-Showcase-Session": session}
+def test_showcase_needs_a_website_session(client: TestClient, signer: Signer) -> None:
+    refused = [
+        {},
+        {"Authorization": "Bearer nonsense"},
+        signer.agent(),  # an agent's token is not a website session
+        signer.website(azp="https://evil.test"),
+        signer.website(exp=0),
+    ]
+    for headers in refused:
         assert client.get("/api/memory", headers=headers).status_code == 401
 
 
-def test_only_expired_showcase_spaces_are_erased(
-    client: TestClient, geniffy: FakeGeniffy
+def test_only_expired_anonymous_showcase_spaces_are_erased(
+    client: TestClient, geniffy: FakeGeniffy, signer: Signer
 ) -> None:
+    assess(client, signer.website(), 1)
     old = f"{main.SPACE_PREFIX}1700000000_abc"
     for name in (old, "sv_local_customer_abc"):
         geniffy.space(name).add("note", labels={})
-    start(client)
-    assert list(geniffy._spaces) == ["sv_local_customer_abc"]
+    main.forget_expired()
+    assert old not in geniffy._spaces
+    assert "sv_local_customer_abc" in geniffy._spaces
+    assert client.get("/api/memory", headers=signer.website()).json()["findings"]
 
 
-def test_daily_limit_stops_new_sessions(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
+def test_daily_limit_stops_actions(
+    client: TestClient, signer: Signer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(main, "sessions_today", main.DailyLimit(1))
-    assert client.post("/api/sessions").status_code == 200
-    assert client.post("/api/sessions").status_code == 429
+    monkeypatch.setattr(main, "actions_today", main.DailyLimit(1))
+    assert client.get("/api/memory", headers=signer.website()).status_code == 200
+    assert client.get("/api/memory", headers=signer.website()).status_code == 429

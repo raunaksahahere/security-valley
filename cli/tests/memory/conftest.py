@@ -38,6 +38,9 @@ class FakeGeniffy:
             raise NotFoundError("No such file", status=404)
         return SimpleNamespace(text=self.data["files"][path])
 
+    def delete(self, path: str) -> None:
+        self.data["files"].pop(path, None)
+
     def list(self, prefix: str = "/", *, cursor: int = 0) -> Any:
         paths = sorted(p for p in self.data["files"] if p.startswith(prefix))
         page = [SimpleNamespace(path=p) for p in paths[cursor : cursor + 2]]
