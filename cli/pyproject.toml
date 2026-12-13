@@ -64,6 +64,7 @@ httpx = ">=0.25,<1"
 pyte = "^0.8.1"
 requests = "^2.32.0"
 libtmux = "^0.46.2"
+reportlab = "^4.0"
 
 [tool.poetry.group.dev.dependencies]
 # Type checking and static analysis

@@ -4,6 +4,7 @@ import { UserButton, useAuth } from "@clerk/nextjs";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import ConnectAgent from "./ConnectAgent";
 import { Dot, Mark } from "./icons";
 
 const LINKS = [
@@ -58,9 +59,12 @@ export default function Nav() {
           ))}
           {isSignedIn && <Link href="/dashboard" aria-current={home ? undefined : "page"} onClick={() => setOpen(false)}>Your assets</Link>}
         </nav>
-        {isSignedIn
-          ? <span className="account"><UserButton /></span>
-          : <Link className="source signin" href="/sign-in"><Dot />Sign in</Link>}
+        <div className="bar-actions">
+          <ConnectAgent className="nav-connect" label="Connect agent" />
+          {isSignedIn
+            ? <span className="account"><UserButton /></span>
+            : <Link className="source signin" href="/sign-in"><Dot />Sign in</Link>}
+        </div>
         <button ref={menu} type="button" className="menu" aria-expanded={open} aria-controls="links" aria-label="Menu" onClick={() => setOpen(!open)}>
           <span /><span />
         </button>

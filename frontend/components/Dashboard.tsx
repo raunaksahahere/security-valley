@@ -2,7 +2,9 @@
 
 import { useUser } from "@clerk/nextjs";
 import { useCallback, useEffect, useState } from "react";
-import { useApi, type Account, type AssetEntry, type Memory } from "@/lib/api";
+import { useApi, useDownload, type Account, type AssetEntry, type Memory } from "@/lib/api";
+import { MCP_URL } from "@/lib/site";
+import { ConnectPanel } from "./ConnectAgent";
 
 const ACTIONS: Record<string, string> = {
   scan: "Assessment started",
@@ -16,21 +18,19 @@ const ACTIONS: Record<string, string> = {
   correct: "Corrected",
   ask: "Question asked",
   forget: "Erased",
+  report: "Report written",
 };
+
+const REPORTS = [
+  ["pdf", "PDF"],
+  ["markdown", "Markdown"],
+  ["json", "JSON"],
+] as const;
 
 const STATUSES = ["open", "regressed", "fixed", "accepted_risk", "false_positive"];
 
 const when = (at: string) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const label = (status: string) => status.replaceAll("_", " ");
-
-function snippets(url: string) {
-  return [
-    { name: "Claude Code", code: `claude mcp add --transport http security-valley ${url}\n# then type /mcp, pick security-valley and sign in` },
-    { name: "Codex", code: `# ~/.codex/config.toml\n[mcp_servers.security-valley]\nurl = "${url}"\n\n# then sign in\ncodex mcp login security-valley` },
-    { name: "Cursor", code: `// .cursor/mcp.json\n{ "mcpServers": { "security-valley": { "url": "${url}" } } }` },
-    { name: "This CLI", code: "securityvalley login\nsecurityvalley retest -t https://staging.example.com" },
-  ];
-}
 
 // Everything shown here came from memory, some of it written by a target. React writes it as text.
 export default function Dashboard() {
@@ -38,7 +38,6 @@ export default function Dashboard() {
   const { user } = useUser();
   const [account, setAccount] = useState<Account | null>(null);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState(0);
 
   const load = useCallback(() => {
     setError("");
@@ -46,9 +45,6 @@ export default function Dashboard() {
   }, [call]);
 
   useEffect(load, [load]);
-
-  const url = account?.mcp_url ?? "https://…/mcp";
-  const shown = snippets(url);
 
   return (
     <div className="wrap board">
@@ -62,12 +58,7 @@ export default function Dashboard() {
       <section className="paper card-block" aria-labelledby="connect">
         <h2 id="connect">Connect your coding agent</h2>
         <p>Add the MCP server, then sign in from the agent with this account. Ask it to <code>scan</code> or <code>retest</code> an asset you own: it does the testing and Security Valley remembers.</p>
-        <div className="tabs" role="tablist">
-          {shown.map((s, i) => (
-            <button key={s.name} type="button" role="tab" aria-selected={tab === i} onClick={() => setTab(i)}>{s.name}</button>
-          ))}
-        </div>
-        <pre tabIndex={0}><code>{shown[tab].code}</code></pre>
+        <ConnectPanel url={account?.mcp_url ?? MCP_URL} />
       </section>
 
       <div className="board-grid">
@@ -101,7 +92,9 @@ export default function Dashboard() {
 
 function Asset({ asset, onGone }: { asset: AssetEntry; onGone: () => void }) {
   const call = useApi();
+  const download = useDownload();
   const [memory, setMemory] = useState<Memory | null>(null);
+  const [making, setMaking] = useState("");
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -122,6 +115,14 @@ function Asset({ asset, onGone }: { asset: AssetEntry; onGone: () => void }) {
     catch (e) { setError((e as Error).message); setBusy(false); }
   }
 
+  async function report(format: string) {
+    setMaking(format);
+    setError("");
+    try { await download(`assets/${asset.space}/report?format=${format}`); }
+    catch (e) { setError((e as Error).message); }
+    finally { setMaking(""); }
+  }
+
   const counts = STATUSES.map((status) => [status, memory?.findings.filter((f) => f.status === status).length ?? 0] as const);
 
   return (
@@ -132,6 +133,14 @@ function Asset({ asset, onGone }: { asset: AssetEntry; onGone: () => void }) {
       </button>
       {open && (
         <div className="asset-body">
+          <div className="report-row" role="group" aria-label={`Assessment report for ${asset.identity}`}>
+            <span><strong>Analyst report</strong> <span className="muted">every finding with its proof, checks and history</span></span>
+            {REPORTS.map(([format, name]) => (
+              <button key={format} type="button" className="report-button" disabled={!!making} onClick={() => report(format)}>
+                {making === format ? "Writing…" : name}
+              </button>
+            ))}
+          </div>
           {busy && !memory && <p className="muted">Loading…</p>}
           {error && <p className="bad">{error}</p>}
           {memory && (

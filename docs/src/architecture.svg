@@ -53,7 +53,7 @@
   <text x="646" y="362" class="sl">works only in that person's spaces</text>
   <rect x="646" y="382" width="348" height="56" rx="12" fill="#2b2b2d"/>
   <text x="666" y="416" class="code">/mcp</text>
-  <text x="736" y="416" class="sl">14 tools: scan, retest, record…</text>
+  <text x="736" y="416" class="sl">15 tools: scan, retest, report…</text>
   <rect x="646" y="502" width="348" height="56" rx="12" fill="#2b2b2d"/>
   <text x="666" y="536" class="code">/api/cli</text>
   <text x="766" y="536" class="sl">memory for the CLI</text>

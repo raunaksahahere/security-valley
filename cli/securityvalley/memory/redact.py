@@ -38,6 +38,15 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
         ),
         rf"\1{REDACTED}",
     ),
+    (
+        # Session and token values in cookies, query strings and prose.
+        re.compile(
+            r"(?i)(\b(?:session(?:_?id)?|sessid|sid|phpsessid|jsessionid|connect\.sid|token|"
+            r"auth_?token|id_?token|jwt|csrf_?token|xsrf_?token)\b[\"']?\s*[=:]\s*[\"']?)"
+            r"[^\s\"'&,;}]{3,}"
+        ),
+        rf"\1{REDACTED}",
+    ),
 ]
 
 

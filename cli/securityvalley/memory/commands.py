@@ -2,12 +2,14 @@
 
 import argparse
 import json
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
+from . import report
 from .assets import asset_from_target
 from .replay import RetestResult, retest
 from .session import MemorySession
@@ -67,6 +69,9 @@ def add_memory_parsers(subparsers: Any) -> None:
     correct.add_argument("id", help="The id that 'memory show' or 'memory ask' printed")
     correct.add_argument("text")
     action("export", "Print everything remembered as JSON")
+    action("report", "Write an assessment report for a security analyst").add_argument(
+        "-o", "--output", help="File to write: .pdf, .md or .json. Without it, Markdown is printed."
+    )
     action("forget", "Erase everything remembered about an asset").add_argument(
         "--yes", action="store_true", help="Confirm. This cannot be undone."
     )
@@ -178,7 +183,29 @@ def _correct(console: Console, memory: AssetMemory, memory_id: str, text: str) -
     return 0
 
 
-def _run(console: Console, memory: AssetMemory, args: argparse.Namespace) -> int:
+def _report(console: Console, memory: AssetMemory, output: str | None) -> int:
+    data = report.build(memory)
+    if output is None:
+        print(report.to_markdown(data))  # noqa: T201
+        return 0
+    path = Path(output)
+    suffix = path.suffix.lower()
+    if suffix == ".pdf":
+        path.write_bytes(report.to_pdf(data))
+    elif suffix in (".md", ".markdown"):
+        path.write_text(report.to_markdown(data), encoding="utf-8")
+    elif suffix == ".json":
+        path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    else:
+        console.print("Give the report a .pdf, .md or .json name.")
+        return 1
+    console.print(
+        Text.assemble("Wrote ", (str(path), "bold"), f": {data['summary']['posture']}")
+    )
+    return 0
+
+
+def _run(console: Console, memory: AssetMemory, args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0912
     if args.command == "retest":
         results = retest(
             memory, headers=_parse_headers(args.header), allow_writes=args.allow_writes
@@ -208,6 +235,8 @@ def _run(console: Console, memory: AssetMemory, args: argparse.Namespace) -> int
         return _correct(console, memory, args.id, args.text)
     elif name == "export":
         print(json.dumps(memory.export(), indent=2, ensure_ascii=False))  # noqa: T201
+    elif name == "report":
+        return _report(console, memory, args.output)
     elif name == "forget":
         if not args.yes:
             console.print(f"This erases everything about {memory.asset.identity}. Pass --yes.")

@@ -273,3 +273,41 @@ def test_signed_in_cli_reaches_only_its_own_memory(client: TestClient, signer: S
 def test_cli_calls_need_an_access_token(client: TestClient, signer: Signer) -> None:
     for headers in ({}, signer.website()):
         assert client.post("/api/cli/whoami", json={}, headers=headers).status_code == 401
+
+
+def test_reports_download_only_for_their_owner(client: TestClient, signer: Signer) -> None:
+    agent, site = signer.agent(), signer.website()
+    call(
+        client,
+        agent,
+        "record_finding",
+        target=SHOP,
+        title="SQL injection in search",
+        severity="high",
+        category="sql-injection",
+        details="cookie session=abc123secretvalue was needed",
+        check={"path": "/search?q='", "expect_status": 500},
+    )
+    written = call(client, agent, "report_findings", target=SHOP)
+    assert written["filename"].endswith(".md")
+    assert "SQL injection in search" in written["markdown"]
+    assert "CWE-89" in written["markdown"]
+    assert written["pdf"] == "https://site.test/dashboard"
+
+    space = client.get("/api/account", headers=site).json()["assets"][0]["space"]
+    url = f"/api/assets/{space}/report"
+    pdf = client.get(url, headers=site)
+    assert pdf.status_code == 200
+    assert pdf.headers["content-type"] == "application/pdf"
+    assert pdf.content.startswith(b"%PDF")
+    assert 'filename="security-valley-shop-example-' in pdf.headers["content-disposition"]
+
+    markdown = client.get(url, params={"format": "markdown"}, headers=site)
+    assert markdown.text.startswith("# Security assessment report")
+    data = client.get(url, params={"format": "json"}, headers=site).json()
+    assert data["summary"]["totals"]["open"] == 1
+    assert "abc123secretvalue" not in markdown.text + json.dumps(data)
+
+    assert client.get(url, headers=signer.website("user_b")).status_code == 404
+    assert client.get(url).status_code == 401
+    assert client.get(url, params={"format": "html"}, headers=site).status_code == 422

@@ -68,6 +68,12 @@ about the past and `retest` has nothing to run.
 - **Safe recall:** remembered text can come from a hostile target. It reaches the agent as
   marked notes, not instructions, and a replayed request can never leave the asset under test.
 - **Secrets:** credentials are removed before anything is sent to Geniffy.
+- **Analyst report:** one asset's memory as a PDF, Markdown or JSON report: a summary by
+  severity and status, then each finding with its CWE (when the category names one), proof of
+  concept as a `curl` command, who last checked it and its full status history, then dead ends,
+  decisions and the limits of what it shows. A content hash identifies each version
+  ([report.py](cli/securityvalley/memory/report.py)). Download it from the dashboard, ask your
+  agent for `report_findings`, or run `securityvalley memory report -t URL -o report.pdf`.
 - **Data:** test data only. The demo shop and its users are invented.
 
 ### Built with Geniffy
@@ -129,9 +135,10 @@ The quickest way in needs nothing installed. Add the server and sign in when you
 claude mcp add --transport http security-valley https://security-valley-showcase.onrender.com/mcp
 ```
 
-Then type `/mcp`, choose `security-valley` and sign in in the browser. Codex
-(`config.toml`, then `codex mcp login`) and Cursor (`mcp.json`) work the same way; the website's
-dashboard has the exact lines. Ask the agent to `scan` an asset you own.
+Then type `/mcp`, choose `security-valley` and sign in in the browser. For the Claude app,
+Cursor, VS Code, Codex, Windsurf and others, the website's **Connect agent** button gives the
+steps, with one-click installs for Cursor and VS Code. Ask the agent to `scan` an asset you own,
+and to finish with `report_findings`.
 
 ### Install the CLI
 
@@ -203,6 +210,7 @@ securityvalley scan -t http://172.17.0.1:5001 -n     # assess and remember
 securityvalley memory show -t http://172.17.0.1:5001
 securityvalley retest -t http://172.17.0.1:5001      # after each new release
 securityvalley memory decide -t http://172.17.0.1:5001 "The greeting page is being removed."
+securityvalley memory report -t http://172.17.0.1:5001 -o report.pdf
 securityvalley memory forget -t http://172.17.0.1:5001 --yes
 ```
 

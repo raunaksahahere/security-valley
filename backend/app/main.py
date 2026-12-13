@@ -5,6 +5,7 @@
 - /api/assess and friends: the showcase, where a signed-in visitor watches memory work.
 """
 
+import json
 import logging
 import threading
 import time
@@ -15,12 +16,12 @@ from typing import Annotated, Any, Literal
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from shop import make_server
 from starlette.routing import Route
 
-from securityvalley.memory import Asset, AssetMemory, MemoryUnavailableError
+from securityvalley.memory import Asset, AssetMemory, MemoryUnavailableError, report
 from securityvalley.memory.account import Account, workspace_for
 from securityvalley.memory.remote import OPERATIONS, serve
 from securityvalley.memory.store import get_client
@@ -192,6 +193,40 @@ def show_asset(space: str, user: WebsiteUser) -> dict[str, Any]:
     actions_today.take()
     memory = _owned(Account(user), space)
     return {"asset": memory.asset.identity, "base_url": memory.asset.base_url, **_memory(memory)}
+
+
+REPORT_TYPES = {
+    "pdf": ("pdf", "application/pdf"),
+    "markdown": ("md", "text/markdown; charset=utf-8"),
+    "json": ("json", "application/json"),
+}
+
+
+@app.get("/api/assets/{space}/report")
+def download_report(
+    space: str, user: WebsiteUser, format: Literal["pdf", "markdown", "json"] = "pdf"
+) -> Response:
+    actions_today.take()
+    account = Account(user)
+    memory = _owned(account, space)
+    data = report.build(memory)
+    if format == "pdf":
+        body: bytes = report.to_pdf(data)
+    elif format == "markdown":
+        body = report.to_markdown(data).encode()
+    else:
+        body = json.dumps(data, indent=2, ensure_ascii=False).encode()
+    extension, media_type = REPORT_TYPES[format]
+    account.log("report", memory.asset.identity, f"Downloaded the {format} report")
+    return Response(
+        body,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{report.filename(data, extension)}"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @app.post("/api/assets/{space}/forget")

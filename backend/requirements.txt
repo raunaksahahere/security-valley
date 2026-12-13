@@ -5,3 +5,4 @@ httpx>=0.25,<1
 pydantic>=2.11,<3
 mcp>=1.12,<2
 pyjwt[crypto]>=2.10,<3
+reportlab>=4,<5

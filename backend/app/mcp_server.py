@@ -21,7 +21,14 @@ from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import Field
 from starlette.types import Receive, Scope, Send
 
-from securityvalley.memory import AssetMemory, DeadEnd, Finding, MemorySession, ReplayCheck
+from securityvalley.memory import (
+    AssetMemory,
+    DeadEnd,
+    Finding,
+    MemorySession,
+    ReplayCheck,
+    report,
+)
 from securityvalley.memory.account import Account
 from securityvalley.memory.models import now
 from securityvalley.memory.replay import SAFE_METHODS
@@ -61,6 +68,7 @@ The person who asked for this says they own {url} or have written permission to 
 - record_dead_end for something you tried that did not work, and why.
 - record_retest for each remembered finding you tested again.
 - Never put passwords, tokens or keys in what you report.
+- When you finish, call report_findings and give the person its summary and file name.
 
 ## What is already known
 {memory}
@@ -387,6 +395,28 @@ async def forget(target: Target, confirm: bool = False) -> dict[str, Any]:
         account.drop(memory.asset.space)
         account.log("forget", memory.asset.identity, "Erased everything remembered")
         return {"forgotten": memory.asset.identity}
+
+    return await _run(work)
+
+
+@mcp.tool()
+async def report_findings(target: Target) -> dict[str, Any]:
+    """Write the asset's assessment report for a security analyst, in Markdown: every finding
+    with its proof, how it was last checked and its status history, then dead ends and
+    decisions. Save it to a file or show it as it is. The PDF is on the website dashboard."""
+
+    def work() -> dict[str, Any]:
+        account, memory = _open(target)
+        data = report.build(memory)
+        account.log("report", memory.asset.identity, "Wrote the report over MCP")
+        origins = get_verifier().settings.origins
+        return {
+            "filename": report.filename(data, "md"),
+            "summary": data["summary"]["posture"],
+            "report_id": data["report_id"],
+            "pdf": f"{origins[0]}/dashboard" if origins else "the website dashboard",
+            "markdown": report.to_markdown(data),
+        }
 
     return await _run(work)
 

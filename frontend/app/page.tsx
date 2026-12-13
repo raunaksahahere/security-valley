@@ -1,5 +1,7 @@
 import Link from "next/link";
 import Card from "@/components/Card";
+import ConnectAgent from "@/components/ConnectAgent";
+import { MCP_URL } from "@/lib/site";
 import Demo from "@/components/Demo";
 import Hero from "@/components/Hero";
 import { Mark } from "@/components/icons";
@@ -12,6 +14,7 @@ const TOOLS = [
   ["record_finding · record_dead_end · record_retest", "What your agent learned, saved to your memory"],
   ["recall · ask", "What is known about an asset, or an answer drawn only from memory"],
   ["decide · set_finding_status · correct", "Your team's decisions, accepted risks and corrections"],
+  ["report_findings", "The analyst report: every finding with its proof, checks and history"],
   ["forget · history · list_assets", "Erase an asset, see what happened, list your assets"],
 ];
 
@@ -23,10 +26,9 @@ const COMMANDS = [
   ['securityvalley memory ask -t URL "..."', "An answer drawn only from memory"],
   ['securityvalley memory accept -t URL ID --reason "..."', "Mark a finding as accepted risk"],
   ['securityvalley memory correct -t URL ID "..."', "Replace something that is wrong"],
+  ["securityvalley memory report -t URL -o report.pdf", "The analyst report, as PDF, Markdown or JSON"],
   ["securityvalley memory forget -t URL --yes", "Erase everything about an asset"],
 ];
-
-const MCP_URL = "https://security-valley-showcase.onrender.com/mcp";
 
 const INSTALL = `# Claude Code: add the server, then type /mcp and sign in
 claude mcp add --transport http security-valley ${MCP_URL}
@@ -94,6 +96,10 @@ export default function Page() {
             <h2>Connect</h2>
             <p>Add the MCP server to your coding agent and sign in with an email and a password. Your memory lives in Geniffy, apart from everyone else&apos;s. A full scan with the CLI also needs Python 3.12, Docker and an LLM key.</p>
             <p>Only test systems you own or have written permission to test.</p>
+            <ConnectAgent label="Connect your agent now" />
+            <p className="cta-steps" aria-label="Four steps, about a minute">
+              <span>1 Pick your agent</span><span>2 Add the server</span><span>3 Sign in</span><span>4 Start testing</span>
+            </p>
           </div>
           <pre tabIndex={0} aria-label="Install commands"><code>{INSTALL}</code></pre>
         </section>

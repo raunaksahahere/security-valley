@@ -53,3 +53,30 @@ export function useApi() {
     [getToken],
   );
 }
+
+/** Download a file from the API as the signed-in person, under the name the server gives it. */
+export function useDownload() {
+  const { getToken } = useAuth();
+  return useCallback(async (path: string) => {
+    const token = await getToken();
+    if (!token) throw new ApiError("Sign in to continue.", 401);
+    let response: Response;
+    try {
+      response = await fetch(`/api/${path}`, { headers: { Authorization: `Bearer ${token}` } });
+    } catch {
+      throw new ApiError("The server could not be reached. Check your connection and try again.");
+    }
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new ApiError(typeof data.detail === "string" ? data.detail : "The report could not be made. Try again in a minute.", response.status);
+    }
+    const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "security-valley-report";
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  }, [getToken]);
+}
