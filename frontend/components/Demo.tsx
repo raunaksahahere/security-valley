@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { call, hasSession, type Assessment, type Line, type Memory } from "@/lib/api";
+import { useAuth } from "@clerk/nextjs";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useApi, type Assessment, type Line, type Memory } from "@/lib/api";
+import { Dot } from "./icons";
 
 const RELEASES = [1, 2, 3];
 
-async function recall(): Promise<string[]> {
-  const memory = await call<Memory>("memory");
+function summarize(memory: Memory): string[] {
   return [
     ...memory.findings.map(({ title, history }) => {
       const statuses = history.map((event) => event.status.replaceAll("_", " "));
@@ -19,8 +21,29 @@ async function recall(): Promise<string[]> {
 
 const problem = (error: unknown): Line => ({ kind: "bad", text: error instanceof Error ? error.message : "Something went wrong." });
 
-// Remembered content is never trusted as markup. React writes all of it as text.
+/** The showcase needs an account, so each visitor's memory is their own. */
 export default function Demo() {
+  const { isLoaded, isSignedIn } = useAuth();
+  if (!isLoaded) return <div className="demo"><div className="terminal" aria-busy="true" /></div>;
+  if (!isSignedIn) {
+    return (
+      <div className="demo signed-out paper">
+        <h3>Sign in to try it</h3>
+        <p>The demo keeps what it learns in your own memory, so you can close the tab, come back and see it recalled. It takes an email and a password.</p>
+        <div className="actions">
+          <Link className="arrow" href="/sign-in?redirect_url=/%23demo"><Dot />Sign in</Link>
+          <Link className="arrow" href="/sign-up?redirect_url=/%23demo"><Dot />Create an account</Link>
+        </div>
+      </div>
+    );
+  }
+  return <Showcase />;
+}
+
+// Remembered content is never trusted as markup. React writes all of it as text.
+function Showcase() {
+  const call = useApi();
+  const recall = useCallback(async () => summarize(await call<Memory>("memory")), [call]);
   const [lines, setLines] = useState<Line[]>([
     { kind: "info", text: "Start with release 1. The first run can take a minute while the server wakes up." },
   ]);
@@ -38,19 +61,18 @@ export default function Demo() {
   }, [lines]);
 
   useEffect(() => {
-    if (!hasSession()) return;
     let left = false;
     setBusy(true);
     recall()
       .then((found) => {
         if (left) return;
         setRemembered(found);
-        if (found.length) write({ kind: "memory", text: "Welcome back. Your earlier session was recalled from Geniffy. Assess another release." });
+        if (found.length) write({ kind: "memory", text: "Welcome back. What you did before was recalled from Geniffy. Assess another release." });
       })
       .catch((error) => { if (!left) write(problem(error)); })
       .finally(() => { if (!left) setBusy(false); });
     return () => { left = true; };
-  }, []);
+  }, [recall]);
 
   async function run(work: () => Promise<void>) {
     setBusy(true);
@@ -79,7 +101,7 @@ export default function Demo() {
     await call("forget", {});
     setCounts({});
     setRemembered(await recall());
-    write({ kind: "memory", text: "Everything in this session was erased from Geniffy." });
+    write({ kind: "memory", text: "Everything this demo remembered for you was erased from Geniffy." });
   });
 
   return (
@@ -110,7 +132,7 @@ export default function Demo() {
           <input id="decision" required minLength={3} maxLength={200} placeholder="Order 2 is public test data" value={decision} onChange={(event) => setDecision(event.target.value)} />
           <button disabled={busy}>Remember</button>
         </form>
-        <button type="button" className="plain" disabled={busy} onClick={forget}>Forget everything in this session</button>
+        <button type="button" className="plain" disabled={busy} onClick={forget}>Forget everything in this demo</button>
       </aside>
     </div>
   );

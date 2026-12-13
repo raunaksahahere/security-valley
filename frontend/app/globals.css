@@ -149,6 +149,8 @@ tr { padding: 18px 0; border-bottom: 1px solid var(--line); transition: backgrou
 th { color: #fff; overflow-wrap: anywhere; }
 td { margin-top: 4px; }
 
+h3.sub { margin-top: 56px; font-size: 27px; letter-spacing: -.02em; }
+
 /* Install */
 .install-copy p { max-width: 30em; margin: 24px 0 0; font-size: 18px; }
 .install-copy p + p { font-size: 16px; }
@@ -193,6 +195,54 @@ footer p a:hover { color: var(--lime); }
   .panel { padding: 112px 56px; }
   #install { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 56px; align-items: end; }
   .lime pre { margin: 0; padding: 32px; }
+}
+/* Signed-in parts: nav account, sign-in pages, dashboard */
+.source.signin { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; height: 44px; padding: 0 16px 0 8px; border: 1px solid #d2d2d4; border-radius: 99px; font-size: 15px; color: #fff; text-decoration: none; white-space: nowrap; }
+.source.signin .dot { background: #fff; color: var(--shell); }
+.account { display: inline-flex; align-items: center; margin-left: auto; padding: 0 12px; }
+.signed-out { display: block; padding: 40px 28px; }
+.signed-out h3 { font-size: 27px; letter-spacing: -.02em; }
+.signed-out p { max-width: 36em; }
+.auth { min-height: 100svh; padding: 28px 20px 64px; }
+.auth-grid { display: grid; gap: 40px; align-items: center; max-width: 1180px; margin: 48px auto 0; }
+.auth .lead { border-top-color: var(--line); }
+.auth-form { display: flex; justify-content: center; }
+.dashboard { padding-top: calc(var(--bar) + 2 * var(--gap)); }
+.board { padding-top: 48px; }
+.board-head h1 { font-size: clamp(2.3rem, 4.5vw, 4.4rem); }
+.board-head p { max-width: 40em; margin: 16px 0 0; color: var(--muted); }
+.card-block { margin-top: 40px; padding: 28px; }
+.card-block h2, .small-head { font-size: 27px; letter-spacing: -.02em; }
+.card-block p { max-width: 46em; }
+.card-block pre { margin: 16px 0 0; padding: 20px; background: var(--shell); color: #f2f2f2; border-radius: 16px; overflow-x: auto; line-height: 1.7; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+.tabs button { font: inherit; font-size: 15px; min-height: 40px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--shell); background: none; color: var(--strong); cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--shell); color: #fff; }
+.board-grid { display: grid; gap: 40px; margin-top: 56px; }
+.small-head span { color: var(--muted); font-size: 18px; }
+.muted { color: var(--muted); }
+.assets, .history { list-style: none; margin: 16px 0 0; padding: 0; }
+.asset { border-top: 1px solid var(--line); }
+.asset-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; width: 100%; padding: 16px 0; font: inherit; color: var(--strong); background: none; border: 0; cursor: pointer; text-align: left; }
+.asset-row:hover .asset-name { color: var(--lime); }
+.asset-name { font-family: var(--mono); overflow-wrap: anywhere; }
+.asset-body { padding: 0 0 20px; }
+.asset-body h3 { margin-top: 16px; color: var(--muted); }
+.asset-body p { margin: 6px 0; overflow-wrap: anywhere; }
+.asset-body .plain { color: var(--orange); }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { display: inline-block; padding: 1px 10px; border-radius: 99px; font-size: 14px; border: 1px solid var(--line); }
+.pill.open { border-color: var(--orange); color: var(--orange); }
+.pill.regressed { background: var(--orange); border-color: var(--orange); color: var(--shell); }
+.pill.fixed { border-color: #a8d5ba; color: #a8d5ba; }
+.finding { padding: 10px 0; overflow-wrap: anywhere; }
+.history li { padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.history time { display: block; color: var(--muted); font-size: 14px; }
+.history p { margin: 2px 0 0; color: var(--muted); }
+@media (min-width: 1000px) {
+  .auth-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .board-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .scrolled .source.signin, .source.signin { margin-left: auto; margin-right: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

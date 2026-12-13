@@ -1,17 +1,21 @@
 "use client";
 
+import { UserButton, useAuth } from "@clerk/nextjs";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Dot, Mark } from "./icons";
 
 const LINKS = [
   { id: "demo", label: "Try it" },
   { id: "changes", label: "What changes" },
-  { id: "commands", label: "Commands" },
-  { id: "install", label: "Install" },
+  { id: "commands", label: "Tools" },
+  { id: "install", label: "Connect" },
 ];
 
 export default function Nav() {
+  const { isSignedIn } = useAuth();
+  const home = usePathname() === "/";
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [active, setActive] = useState("");
@@ -45,15 +49,18 @@ export default function Nav() {
   }, [open]);
 
   return (
-    <header className={`bar${scrolled ? " scrolled" : ""}${open ? " open" : ""}`}>
+    <header className={`bar${scrolled || !home ? " scrolled" : ""}${open ? " open" : ""}`}>
       <div className="bar-row">
         <Link href="/" className="brand"><Mark />Security Valley</Link>
         <nav id="links" aria-label="Page">
           {LINKS.map(({ id, label }) => (
-            <a key={id} href={`#${id}`} aria-current={active === id ? "location" : undefined} onClick={() => setOpen(false)}>{label}</a>
+            <a key={id} href={`${home ? "" : "/"}#${id}`} aria-current={home && active === id ? "location" : undefined} onClick={() => setOpen(false)}>{label}</a>
           ))}
+          {isSignedIn && <Link href="/dashboard" aria-current={home ? undefined : "page"} onClick={() => setOpen(false)}>Your assets</Link>}
         </nav>
-        <a className="source" href="https://github.com/raunaksahahere/security-valley"><Dot />View on GitHub</a>
+        {isSignedIn
+          ? <span className="account"><UserButton /></span>
+          : <Link className="source signin" href="/sign-in"><Dot />Sign in</Link>}
         <button ref={menu} type="button" className="menu" aria-expanded={open} aria-controls="links" aria-label="Menu" onClick={() => setOpen(!open)}>
           <span /><span />
         </button>

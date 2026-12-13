@@ -6,7 +6,17 @@ import { Mark } from "@/components/icons";
 import Nav from "@/components/Nav";
 import SectionHead from "@/components/SectionHead";
 
+const TOOLS = [
+  ["scan", "The task for your agent: scope, rules and everything already known"],
+  ["retest", "Every remembered proof, for your agent to replay"],
+  ["record_finding · record_dead_end · record_retest", "What your agent learned, saved to your memory"],
+  ["recall · ask", "What is known about an asset, or an answer drawn only from memory"],
+  ["decide · set_finding_status · correct", "Your team's decisions, accepted risks and corrections"],
+  ["forget · history · list_assets", "Erase an asset, see what happened, list your assets"],
+];
+
 const COMMANDS = [
+  ["securityvalley login", "Sign in with the same account as the website"],
   ["securityvalley scan -t URL", "Recall the asset, then assess it with AI agents"],
   ["securityvalley retest -t URL", "Replay every remembered proof"],
   ["securityvalley memory show -t URL", "Findings, dead ends and decisions"],
@@ -16,13 +26,16 @@ const COMMANDS = [
   ["securityvalley memory forget -t URL --yes", "Erase everything about an asset"],
 ];
 
-const INSTALL = `git clone https://github.com/raunaksahahere/security-valley
-cd security-valley
-python3 -m venv .venv && source .venv/bin/activate
+const MCP_URL = "https://security-valley-showcase.onrender.com/mcp";
+
+const INSTALL = `# Claude Code: add the server, then type /mcp and sign in
+claude mcp add --transport http security-valley ${MCP_URL}
+
+# Or the CLI, which runs full scans in a Docker sandbox
+git clone https://github.com/raunaksahahere/security-valley
+cd security-valley && python3 -m venv .venv && source .venv/bin/activate
 pip install ./cli
-export GENIFFY_API_KEY="..."
-export SECURITYVALLEY_LLM="anthropic/claude-sonnet-5-5"
-export LLM_API_KEY="..."
+securityvalley login
 securityvalley scan -t https://staging.example.com`;
 
 export default function Page() {
@@ -37,7 +50,7 @@ export default function Page() {
             <p>Release 1 has a search injection. Release 2 fixes it. Release 3 brings it back. Assess each one, close this tab in between if you like, and see what is recalled.</p>
           </SectionHead>
           <Demo />
-          <p className="note">This page runs the CLI&apos;s own memory code against a real, deliberately vulnerable shop. Only the choice of what to try is scripted here. In the CLI, an LLM agent makes it. Your session is separate from everyone else&apos;s and is erased after a day. Please do not enter personal data.</p>
+          <p className="note">This page runs Security Valley&apos;s own memory code against a real, deliberately vulnerable shop. Only the choice of what to try is scripted here. With the MCP server or the CLI, an AI agent makes it. What you do here is kept apart from everyone else&apos;s, and you can erase it. Please do not enter personal data.</p>
         </section>
 
         <section id="changes" className="paper panel">
@@ -56,7 +69,17 @@ export default function Page() {
         </section>
 
         <section id="commands" className="wrap">
-          <SectionHead title="Commands" />
+          <SectionHead title="Tools and commands">
+            <p>Your coding agent gets these tools from the MCP server. It sends every request to your asset itself, and Security Valley keeps the memory.</p>
+          </SectionHead>
+          <table>
+            <tbody>
+              {TOOLS.map(([tool, meaning]) => (
+                <tr key={tool}><th scope="row"><code>{tool}</code></th><td>{meaning}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <h3 className="sub">The CLI</h3>
           <table>
             <tbody>
               {COMMANDS.map(([command, meaning]) => (
@@ -68,8 +91,8 @@ export default function Page() {
 
         <section id="install" className="panel lime">
           <div className="install-copy">
-            <h2>Install</h2>
-            <p>You need Python 3.12, Docker, a <a href="https://geniffy.com/app/keys">Geniffy key</a> and a key for your LLM provider.</p>
+            <h2>Connect</h2>
+            <p>Add the MCP server to your coding agent and sign in with an email and a password. Your memory lives in Geniffy, apart from everyone else&apos;s. A full scan with the CLI also needs Python 3.12, Docker and an LLM key.</p>
             <p>Only test systems you own or have written permission to test.</p>
           </div>
           <pre tabIndex={0} aria-label="Install commands"><code>{INSTALL}</code></pre>
@@ -78,7 +101,7 @@ export default function Page() {
 
       <footer className="wrap">
         <Link href="/" className="brand"><Mark />Security Valley</Link>
-        <p>Built for Buildathon 2026 by Studio1, with memory by <a href="https://geniffy.com">Geniffy</a>.</p>
+        <p>Built for Buildathon 2026 by Studio1, with memory by <a href="https://geniffy.com">Geniffy</a> and sign-in by <a href="https://clerk.com">Clerk</a>. <a href="https://github.com/raunaksahahere/security-valley">Source on GitHub</a>.</p>
       </footer>
     </>
   );

@@ -1,27 +1,27 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 
-/** Give every page view its own nonce, so only scripts that Next.js rendered can run. */
-export function proxy(request: NextRequest) {
-  const nonce = btoa(crypto.randomUUID());
-  const dev = process.env.NODE_ENV === "development";
-  const policy = [
-    "default-src 'none'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
-    `style-src 'self'${dev ? " 'unsafe-inline'" : ""}`,
-    "img-src 'self'",
-    "font-src 'self'",
-    "connect-src 'self'",
-    "base-uri 'none'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-  ].join("; ");
+/**
+ * Clerk reads who is signed in for every page; each page that needs an account checks it.
+ * This also sets the page's security policy, with a new nonce for every view, so only
+ * scripts that Next.js and Clerk rendered can run.
+ */
+export default clerkMiddleware({
+  signInUrl: "/sign-in",
+  signUpUrl: "/sign-up",
+  contentSecurityPolicy: {
+    strict: true,
+    directives: {
+      "font-src": ["self"],
+      "base-uri": ["none"],
+      "object-src": ["none"],
+      "frame-ancestors": ["none"],
+    },
+  },
+});
 
-  // Next.js reads the nonce from the request header and adds it to its own scripts
-  const headers = new Headers(request.headers);
-  headers.set("Content-Security-Policy", policy);
-  const response = NextResponse.next({ request: { headers } });
-  response.headers.set("Content-Security-Policy", policy);
-  return response;
-}
-
-export const config = { matcher: "/((?!api|_next/static).*)" };
+export const config = {
+  matcher: [
+    // Pages, but not Next.js internals, static files or /api, which goes on to the backend
+    "/((?!_next|api|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+  ],
+};

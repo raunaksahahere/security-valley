@@ -23,10 +23,10 @@ export default function Hero() {
           </h1>
           <p className="actions">
             <a className="arrow" href="#demo"><Dot />Watch it remember</a>
-            <a className="arrow" href="#install"><Dot />Install the CLI</a>
+            <a className="arrow" href="#install"><Dot />Connect your agent</a>
           </p>
           <p className="lead">
-            Security Valley is an AI pentesting CLI with a long memory. It keeps every finding, dead end and team decision for each asset, so the next assessment starts where the last one stopped.
+            Security Valley gives your coding agent a long memory for security testing. Connect it as an MCP server, sign in, and it keeps every finding, dead end and team decision for each asset, so the next assessment starts where the last one stopped.
           </p>
         </div>
         <div className="object" aria-hidden="true">

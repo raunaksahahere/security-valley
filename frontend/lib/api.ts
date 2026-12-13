@@ -1,35 +1,37 @@
-/** Client for the showcase API in backend/app/main.py, reached through the /api rewrite. */
+"use client";
 
-const STORE = "security-valley-session";
+/** Client for the API in backend/app/main.py, reached through the /api rewrite. */
 
-type Finding = { title: string; history: { status: string }[] };
-export type Memory = {
-  findings: Finding[];
-  dead_ends: { area: string; reason: string }[];
-  decisions: { text: string }[];
+import { useAuth } from "@clerk/nextjs";
+import { useCallback } from "react";
+
+type Event = { at: string; status: string; run?: string; note?: string };
+export type Finding = {
+  id: string; title: string; severity: string; status: string;
+  endpoint?: string; category?: string; history: Event[];
 };
+export type DeadEnd = { id?: string; area: string; attempted?: string; reason: string; retry_when?: string };
+export type Decision = { id?: string; text: string; at?: string };
+export type Memory = { findings: Finding[]; dead_ends: DeadEnd[]; decisions: Decision[] };
 export type Line = { kind: string; text: string };
 export type Assessment = { lines: Line[]; requests: number };
+export type AssetEntry = { identity: string; kind: string; space: string; base_url: string | null; first_seen: string; last_used: string };
+export type Activity = { at: string; action: string; asset: string; summary: string };
+export type Account = { mcp_url: string; assets: AssetEntry[]; activity: Activity[] };
 
-class ApiError extends Error {
+export class ApiError extends Error {
   constructor(message: string, readonly status?: number) {
     super(message);
   }
 }
 
-let session: string | null = null;
-
-export function hasSession() {
-  try { session ??= localStorage.getItem(STORE); } catch { /* private mode */ }
-  return session !== null;
-}
-
-async function request<T>(path: string, body?: object): Promise<T> {
+async function request<T>(path: string, token: string | null, body?: object): Promise<T> {
+  if (!token) throw new ApiError("Sign in to continue.", 401);
   let response: Response;
   try {
     response = await fetch(`/api/${path}`, {
       method: body ? "POST" : "GET",
-      headers: { "Content-Type": "application/json", "X-Showcase-Session": session ?? "" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: body && JSON.stringify(body),
     });
   } catch {
@@ -43,19 +45,11 @@ async function request<T>(path: string, body?: object): Promise<T> {
   return data;
 }
 
-async function newSession() {
-  session = (await request<{ session: string }>("sessions", {})).session;
-  try { localStorage.setItem(STORE, session); } catch { /* private mode */ }
-}
-
-/** Call the API, starting a new session when there is none or the old one has ended. */
-export async function call<T>(path: string, body?: object): Promise<T> {
-  if (!hasSession()) await newSession();
-  try {
-    return await request<T>(path, body);
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 401) throw error;
-    await newSession();
-    return request<T>(path, body);
-  }
+/** Call the API as the signed-in person. Clerk hands out a fresh session token each time. */
+export function useApi() {
+  const { getToken } = useAuth();
+  return useCallback(
+    async <T,>(path: string, body?: object): Promise<T> => request<T>(path, await getToken(), body),
+    [getToken],
+  );
 }

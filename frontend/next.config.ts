@@ -4,6 +4,8 @@ const backend = process.env.BACKEND_URL ?? "https://security-valley-showcase.onr
 
 const config: NextConfig = {
   poweredByHeader: false,
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   // The browser only ever talks to this site. /api is passed on to the showcase API in backend/.
   rewrites: async () => [{ source: "/api/:path*", destination: `${backend}/api/:path*` }],
   headers: async () => [
