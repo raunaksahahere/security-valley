@@ -1,6 +1,16 @@
 # Homebrew Tap for Security Valley
 
-This is the official Homebrew tap for [Security Valley](https://thevirtualvalley.com), the AI-powered penetration testing CLI.
+This is the Homebrew tap for the [Security Valley](https://github.com/raunaksahahere/security-valley) CLI, the AI pentesting CLI that remembers every assessment.
+
+## No install: use your coding agent
+
+Most people do not need this tap. Security Valley is also an MCP server, so Claude Code, Cursor, VS Code, Codex and other MCP clients can use it directly:
+
+```bash
+claude mcp add --transport http security-valley https://security-valley-showcase.onrender.com/mcp
+```
+
+Then sign in when your agent asks. The **Connect agent** button on [security-valley.vercel.app](https://security-valley.vercel.app) has the steps for every agent. The CLI and the MCP server share the same memory.
 
 ## Installation
 
@@ -14,10 +24,10 @@ brew install securityvalley
 
 ## Usage
 
-After installation, authenticate and start scanning:
+After installation, sign in and start scanning:
 
 ```bash
-# Login (opens browser for OAuth)
+# Sign in (opens Clerk in the browser)
 securityvalley login
 
 # Check your account
@@ -26,7 +36,7 @@ securityvalley whoami
 # Start a security scan
 securityvalley scan --target https://your-app.com
 
-# View usage/quota
+# Check the sign-in and list your assets
 securityvalley status
 ```
 
@@ -47,7 +57,7 @@ brew untap thevirtualvalley/securityvalley
 ## Requirements
 
 - macOS 11+ or Linux
-- Python 3.11+ (installed automatically by Homebrew)
+- Python 3.12+ (installed automatically by Homebrew)
 
 ## Troubleshooting
 
@@ -57,7 +67,7 @@ If you have trouble logging in:
 
 ```bash
 # Clear stored credentials
-rm -rf ~/.securityvalley/credentials.json
+securityvalley logout
 
 # Try logging in again
 securityvalley login
@@ -77,6 +87,6 @@ kill -9 <PID>
 
 ## Support
 
-- GitHub Issues: https://github.com/thevirtualvalley/securityvalley/issues
-- Documentation: https://docs.thevirtualvalley.com
-- Website: https://thevirtualvalley.com
+- GitHub Issues: https://github.com/raunaksahahere/security-valley/issues
+- Documentation: https://github.com/raunaksahahere/security-valley#readme
+- Website: https://security-valley.vercel.app

@@ -15,7 +15,7 @@ class Securityvalley < Formula
   # For development from git:
   # head "https://github.com/thevirtualvalley/securityvalley.git", branch: "main"
 
-  depends_on "python@3.11"
+  depends_on "python@3.12"
 
   # Python dependencies (generated from requirements)
   resource "httpx" do

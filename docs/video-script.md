@@ -1,19 +1,21 @@
 # Three-minute video: save and return
 
 The rules ask for one video that shows memory being saved, the user coming back, and the product
-continuing from what it remembered. Everything below works today without an LLM key. Record the
-terminal at a large font size, in one take or a few short ones.
+continuing from what it remembered. Your coding agent does the testing over MCP, and `retest` needs
+no LLM at all. Record the agent and the terminal at a large font size, in one take or a few short ones.
 
 ## Before recording
 
 ```bash
+claude mcp add --transport http security-valley https://security-valley-showcase.onrender.com/mcp
 cd security-valley
-set -a; source .env; set +a                         # GENIFFY_API_KEY must be set
-export SECURITYVALLEY_WORKSPACE=video
+securityvalley login                                 # the same Clerk account as the agent
 securityvalley memory forget -t http://172.17.0.1:5001 --yes   # start clean
 ```
 
-Open a second terminal for the shop. Open geniffy.com/app in a browser tab.
+In Claude Code, type `/mcp`, choose `security-valley` and sign in. Neither the agent nor the CLI
+needs a Geniffy key: the API on Render holds it. Open a second terminal for the shop, and open
+security-valley.vercel.app/dashboard in a browser tab.
 
 ## 0:00 to 0:25 · The problem
 
@@ -24,9 +26,9 @@ a bug was fixed, so when it comes back it is just another finding. Security Vall
 
 Second terminal: `python demo/shop.py --release 1 --host 172.17.0.1`
 
-First terminal: run a scan (`securityvalley scan -t http://172.17.0.1:5001 -n`) if a model is set up.
-If not, open the showcase site and assess release 1 there, and say that scripted probes stand in
-for the agent in the showcase. Then:
+In Claude Code, ask: "Use security-valley to scan http://172.17.0.1:5001 and record what you
+find." The agent calls `scan`, tests the shop itself, and saves each result with `record_finding`
+and `record_dead_end`. Then, in the terminal:
 
 ```bash
 securityvalley memory show -t http://172.17.0.1:5001
@@ -34,20 +36,21 @@ securityvalley memory decide -t http://172.17.0.1:5001 "Order 2 belongs to the t
 ```
 
 Say: "Each finding is saved to Geniffy with a proof that can be replayed, in a space for this
-asset only."
+asset only. The agent and the CLI share it."
 
-Show the space in the Geniffy tab.
+Show the asset on the dashboard tab.
 
 ## 1:05 to 1:30 · Return
 
-Close the terminal and open a new one: a new session, nothing in memory locally.
+Close the terminal and the agent, and open new ones: a new session, nothing in memory locally.
 Stop the shop and start `python demo/shop.py --release 2 --host 172.17.0.1`, the release that fixes the search bug.
 
 ```bash
 securityvalley memory brief -t http://172.17.0.1:5001
 ```
 
-Say: "New session. Before doing anything, it reads back what it knew about this asset."
+Say: "New session. Before doing anything, it reads back what it knew about this asset." The
+agent's `recall` tool gives it the same briefing.
 
 ## 1:30 to 2:20 · Retrieve and continue
 
@@ -79,4 +82,7 @@ Say: "Users can correct anything, export it, or erase it."
 
 ## 2:50 to 3:00 · Close
 
-Say: "Security Valley: a pentest CLI that remembers. Built on Geniffy, built with Geniffy."
+Ask the agent for `report_findings`, and download the PDF from the dashboard.
+
+Say: "Security Valley: pentest memory for the coding agent you already use. Built on Geniffy,
+built with Geniffy."

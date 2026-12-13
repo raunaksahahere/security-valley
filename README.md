@@ -61,7 +61,7 @@ about the past and `retest` has nothing to run.
 | Step | What happens | Code |
 | --- | --- | --- |
 | Save | Each confirmed finding with a replayable proof, each dead end, each team decision and a handoff at the end | [store.py](cli/securityvalley/memory/store.py), [agent tools](cli/securityvalley/tools/asset_memory/asset_memory_actions.py), [reporting](cli/securityvalley/tools/reporting/reporting_actions.py) |
-| Return | A later scan of the same asset, from any machine with the key | [assets.py](cli/securityvalley/memory/assets.py) |
+| Return | A later scan of the same asset, from any agent, CLI or browser signed in to the same account | [assets.py](cli/securityvalley/memory/assets.py) |
 | Retrieve | `briefing()` and the exact records go in front of the agent before it acts. `search()` answers it mid-scan, `ask()` answers you | [session.py](cli/securityvalley/memory/session.py), [securityvalley_agent.py](cli/securityvalley/agents/SecurityValleyAgent/securityvalley_agent.py) |
 | Continue | Old proofs are replayed, and the result is written back as open, fixed or regressed | [replay.py](cli/securityvalley/memory/replay.py) |
 
@@ -107,6 +107,18 @@ an LLM, so the count is repeatable. Savings in a full agent scan have not been m
    itself and saves what it finds with `record_finding` and `record_dead_end`.
 3. `retest` returns every remembered proof. The agent replays them and saves each result, so a
    finding becomes fixed or **regressed**.
+
+### The MCP tools
+
+| Tool | What it does |
+| --- | --- |
+| `whoami`, `list_assets`, `history` | Who is signed in, their assets, and recent activity |
+| `scan` | The task for your agent: scope, rules and everything already known about the asset |
+| `recall`, `ask` | The asset's briefing, or an answer from its memory |
+| `retest` | Every remembered proof, for your agent to replay |
+| `record_finding`, `record_dead_end`, `record_retest` | What your agent learned, saved to your memory |
+| `decide`, `set_finding_status`, `correct`, `forget` | Team decisions, accepted risks, fixes to memory, and erasing an asset |
+| `report_findings` | The analyst report: a summary, and the PDF, Markdown and JSON on the dashboard |
 
 The API never sends a request to a target: every test request comes from your agent or the CLI.
 It holds the Geniffy key, checks each Clerk token, and only touches the spaces of the signed-in
