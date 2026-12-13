@@ -454,14 +454,23 @@ def build(
             "history": _timeline(findings, dead_ends),
         }
     )
-    digest = hashlib.sha256(
-        json.dumps(body, sort_keys=True, ensure_ascii=False).encode()
-    ).hexdigest()
     stamp = generated_at or datetime.now(UTC).isoformat(timespec="seconds")
     try:
         version = metadata.version("securityvalley")
     except metadata.PackageNotFoundError:  # the API server runs the memory package alone
         version = ""
+    return _seal(body, stamp, version)
+
+
+_SEAL = ("report_id", "document_id", "content_sha256", "generated_at", "tool_version")
+
+
+def _digest(body: dict[str, Any]) -> str:
+    return hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def _seal(body: dict[str, Any], stamp: str, version: str) -> dict[str, Any]:
+    digest = _digest(body)
     return {
         "report_id": digest[:16],
         "document_id": f"SV-{stamp[:4]}-{digest[:8].upper()}",
@@ -470,6 +479,26 @@ def build(
         "tool_version": version,
         **body,
     }
+
+
+def sealed(report: Any) -> bool:
+    """Whether a report is unchanged since it was made: its hash still matches what it says."""
+    if not isinstance(report, dict) or not isinstance(report.get("content_sha256"), str):
+        return False
+    try:
+        digest = _digest({key: value for key, value in report.items() if key not in _SEAL})
+    except (TypeError, ValueError):
+        return False
+    return report["content_sha256"] == digest and report.get("report_id") == digest[:16]
+
+
+def with_engagement(report: dict[str, Any], engagement: dict[str, str]) -> dict[str, Any]:
+    """The same report for a different client or author, with its hash worked out again."""
+    body = {key: value for key, value in report.items() if key not in _SEAL}
+    body["engagement"] = {
+        key: _clean(engagement.get(key)) for key in ("client", "prepared_by", "reviewed_by")
+    }
+    return _seal(_redact_all(body), report["generated_at"], report["tool_version"])
 
 
 def filename(report: dict[str, Any], extension: str) -> str:

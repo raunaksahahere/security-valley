@@ -41,6 +41,12 @@ class FakeGeniffy:
     def delete(self, path: str) -> None:
         self.data["files"].pop(path, None)
 
+    def delete_prefix(self, prefix: str) -> int:
+        gone = [p for p in self.data["files"] if p.startswith(prefix)]
+        for path in gone:
+            del self.data["files"][path]
+        return len(gone)
+
     def list(self, prefix: str = "/", *, cursor: int = 0) -> Any:
         paths = sorted(p for p in self.data["files"] if p.startswith(prefix))
         page = [SimpleNamespace(path=p) for p in paths[cursor : cursor + 2]]

@@ -8,6 +8,8 @@ import { clerkMiddleware } from "@clerk/nextjs/server";
 export default clerkMiddleware({
   signInUrl: "/sign-in",
   signUpUrl: "/sign-up",
+  // Checks sessions with the instance's public key, without a network call, when it is set
+  jwtKey: process.env.CLERK_JWT_KEY,
   contentSecurityPolicy: {
     strict: true,
     directives: {

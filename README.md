@@ -82,6 +82,11 @@ about the past and `retest` has nothing to run.
   hash identifies each version ([report.py](cli/securityvalley/memory/report.py)). Download it
   from the dashboard, ask your agent for `report_findings`, or run
   `securityvalley memory report -t URL -o report.pdf --client "Name" --prepared-by "Name"`.
+- **Dashboard:** each asset's risk posture, findings with their proof and fix, retest
+  lifecycles, attack surface, activity and reports. Every downloaded report is kept, so any
+  past version can be downloaded again exactly as it was; a copy whose hash no longer matches
+  is refused ([account.py](cli/securityvalley/memory/account.py)). A new account can explore a
+  sample assessment of the demo shop first.
 - **Data:** test data only. The demo shop and its users are invented.
 
 ### Built with Geniffy

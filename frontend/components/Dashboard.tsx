@@ -1,170 +1,198 @@
 "use client";
 
 import { useUser } from "@clerk/nextjs";
-import { useCallback, useEffect, useState } from "react";
-import { useApi, useDownload, type Account, type AssetEntry, type Memory } from "@/lib/api";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useApi, useDownload, type Account } from "@/lib/api";
+import { isOpen, type Report } from "@/lib/report";
 import { MCP_URL } from "@/lib/site";
-import { ConnectPanel } from "./ConnectAgent";
+import ConnectAgent from "./ConnectAgent";
+import { ActivityTab, AssetsTab, FindingsTab, OverviewTab, ReportsTab, RetestsTab, SurfaceTab, type Engagement } from "./dash/Tabs";
 
-const ACTIONS: Record<string, string> = {
-  scan: "Assessment started",
-  recall: "Memory read",
-  retest: "Proofs handed out",
-  retest_result: "Re-tested",
-  finding: "Finding saved",
-  dead_end: "Dead end saved",
-  decision: "Decision saved",
-  status: "Status changed",
-  correct: "Corrected",
-  ask: "Question asked",
-  forget: "Erased",
-  report: "Report written",
-};
-
-const REPORTS = [
-  ["pdf", "PDF"],
-  ["markdown", "Markdown"],
-  ["json", "JSON"],
+const TABS = [
+  ["overview", "Overview"],
+  ["findings", "Findings"],
+  ["retests", "Retests"],
+  ["surface", "Attack surface"],
+  ["reports", "Reports"],
+  ["activity", "Activity"],
+  ["assets", "Assets"],
 ] as const;
+export type Tab = (typeof TABS)[number][0];
 
-const STATUSES = ["open", "regressed", "fixed", "accepted_risk", "false_positive"];
-
-const when = (at: string) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-const label = (status: string) => status.replaceAll("_", " ");
+export const SAMPLE = "sample";
+const PICKED = "sv-dashboard-asset";
+const SIGNED = "sv-report-engagement";
 
 // Everything shown here came from memory, some of it written by a target. React writes it as text.
 export default function Dashboard() {
   const call = useApi();
+  const download = useDownload();
   const { user } = useUser();
   const [account, setAccount] = useState<Account | null>(null);
+  const [picked, setPicked] = useState("");
+  const [data, setData] = useState<Report | null>(null);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [focus, setFocus] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [making, setMaking] = useState("");
+  const [issued, setIssued] = useState(0);
+  const [engagement, setEngagement] = useState<Engagement>({ client: "", prepared_by: "", reviewed_by: "" });
+  const tabs = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(() => {
+  const loadAccount = useCallback(() => {
     setError("");
-    call<Account>("account").then(setAccount).catch((e: Error) => setError(e.message));
+    call<Account>("account")
+      .then((found) => {
+        setAccount(found);
+        const saved = localStorage.getItem(PICKED) ?? "";
+        const known = found.assets.some((a) => a.space === saved) || saved === SAMPLE;
+        setPicked(known ? saved : (found.assets[0]?.space ?? ""));
+      })
+      .catch((e: Error) => setError(e.message));
   }, [call]);
 
-  useEffect(load, [load]);
+  useEffect(loadAccount, [loadAccount]);
+  useEffect(() => {
+    const saved = localStorage.getItem(SIGNED);
+    if (saved) try { setEngagement({ client: "", prepared_by: "", reviewed_by: "", ...JSON.parse(saved) }); } catch { /* ignore a damaged value */ }
+    const hash = window.location.hash.slice(1);
+    if (TABS.some(([id]) => id === hash)) setTab(hash as Tab);
+  }, []);
 
-  return (
-    <div className="wrap board">
-      <header className="board-head">
-        <h1>Your assets</h1>
-        <p>Signed in as {user?.primaryEmailAddress?.emailAddress ?? "…"}. Everything your coding agent and the CLI remember about your assets, and what they did.</p>
-      </header>
+  useEffect(() => {
+    setData(null);
+    setFocus(null);
+    if (!picked) return;
+    localStorage.setItem(PICKED, picked);
+    setLoading(true);
+    setError("");
+    call<Report>(picked === SAMPLE ? "sample/assessment" : `assets/${picked}/assessment`)
+      .then(setData)
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [picked, call]);
 
-      {error && <p className="bad" role="alert">{error} <button type="button" className="plain" onClick={load}>Try again</button></p>}
-
-      <section className="paper card-block" aria-labelledby="connect">
-        <h2 id="connect">Connect your coding agent</h2>
-        <p>Add the MCP server, then sign in from the agent with this account. Ask it to <code>scan</code> or <code>retest</code> an asset you own: it does the testing and Security Valley remembers.</p>
-        <ConnectPanel url={account?.mcp_url ?? MCP_URL} />
-      </section>
-
-      <div className="board-grid">
-        <section aria-labelledby="assets-head">
-          <h2 id="assets-head" className="small-head">Assets {account && <span>{account.assets.length}</span>}</h2>
-          {!account && !error && <p className="muted">Loading…</p>}
-          {account && !account.assets.length && <p className="muted">Nothing yet. Ask your agent to scan an asset you own.</p>}
-          <ul className="assets">
-            {account?.assets.map((asset) => <Asset key={asset.space} asset={asset} onGone={load} />)}
-          </ul>
-        </section>
-
-        <section aria-labelledby="history-head">
-          <h2 id="history-head" className="small-head">Recent activity</h2>
-          {account && !account.activity.length && <p className="muted">Nothing yet.</p>}
-          <ol className="history">
-            {account?.activity.map((event, i) => (
-              <li key={i}>
-                <time dateTime={event.at}>{when(event.at)}</time>
-                <strong>{ACTIONS[event.action] ?? event.action}</strong>
-                {event.asset && <span className="muted"> · {event.asset}</span>}
-                {event.summary && <p>{event.summary}</p>}
-              </li>
-            ))}
-          </ol>
-        </section>
-      </div>
-    </div>
-  );
-}
-
-function Asset({ asset, onGone }: { asset: AssetEntry; onGone: () => void }) {
-  const call = useApi();
-  const download = useDownload();
-  const [memory, setMemory] = useState<Memory | null>(null);
-  const [making, setMaking] = useState("");
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function toggle() {
-    setOpen(!open);
-    if (memory || open) return;
-    setBusy(true);
-    try { setMemory(await call<Memory>(`assets/${asset.space}`)); }
-    catch (e) { setError((e as Error).message); }
-    finally { setBusy(false); }
+  function show(next: Tab) {
+    setTab(next);
+    history.replaceState(null, "", `#${next}`);
   }
 
-  async function forget() {
-    if (!window.confirm(`Erase everything remembered about ${asset.identity}? This cannot be undone.`)) return;
-    setBusy(true);
-    try { await call(`assets/${asset.space}/forget`, {}); onGone(); }
-    catch (e) { setError((e as Error).message); setBusy(false); }
+  function sign(next: Engagement) {
+    setEngagement(next);
+    localStorage.setItem(SIGNED, JSON.stringify(next));
   }
 
-  async function report(format: string) {
+  async function report(format: "pdf" | "markdown" | "json") {
     setMaking(format);
     setError("");
-    try { await download(`assets/${asset.space}/report?format=${format}`); }
+    const query = new URLSearchParams({ format });
+    for (const [key, value] of Object.entries(engagement)) if (value.trim()) query.set(key, value.trim());
+    try {
+      await download(`${picked === SAMPLE ? "sample" : `assets/${picked}`}/report?${query}`);
+      setIssued((n) => n + 1);
+    }
     catch (e) { setError((e as Error).message); }
     finally { setMaking(""); }
   }
 
-  const counts = STATUSES.map((status) => [status, memory?.findings.filter((f) => f.status === status).length ?? 0] as const);
+  // Arrow keys move between tabs, as in any tab list
+  function onKey(event: KeyboardEvent) {
+    const order = TABS.map(([id]) => id);
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    const next = order[(order.indexOf(tab) + step + order.length) % order.length];
+    show(next);
+    tabs.current?.querySelector<HTMLButtonElement>(`#tab-${next}`)?.focus();
+  }
+
+  const assets = account?.assets ?? [];
+  const sample = picked === SAMPLE;
+  const open = data?.findings.filter(isOpen).length ?? 0;
+  const name = data?.asset.identity ?? assets.find((a) => a.space === picked)?.identity;
 
   return (
-    <li className="asset">
-      <button type="button" className="asset-row" aria-expanded={open} onClick={toggle}>
-        <span className="asset-name">{asset.identity}</span>
-        <span className="muted">last used {when(asset.last_used)}</span>
-      </button>
-      {open && (
-        <div className="asset-body">
-          <div className="report-row" role="group" aria-label={`Assessment report for ${asset.identity}`}>
-            <span><strong>Analyst report</strong> <span className="muted">every finding with its proof, checks and history</span></span>
-            {REPORTS.map(([format, name]) => (
-              <button key={format} type="button" className="report-button" disabled={!!making} onClick={() => report(format)}>
-                {making === format ? "Writing…" : name}
+    <div className="dash">
+      <header className="dash-head">
+        <div className="dash-title">
+          <p className="kicker">Security dashboard{user?.primaryEmailAddress ? ` · ${user.primaryEmailAddress.emailAddress}` : ""}</p>
+          <h1>{name ?? (account ? "Your assets" : "Loading…")}</h1>
+          {data && (
+            <p className="dash-sub">
+              {data.asset.base_url && <code>{data.asset.base_url}</code>}
+              <span>{data.summary.overall_risk}</span>
+              <span>{open} unresolved</span>
+            </p>
+          )}
+        </div>
+        <div className="dash-tools">
+          {(assets.length > 0 || sample) && (
+            <label className="picker">
+              <span className="sr-only">Asset</span>
+              <select value={picked} onChange={(e) => setPicked(e.target.value)}>
+                {assets.map((a) => <option key={a.space} value={a.space}>{a.identity}</option>)}
+                <option value={SAMPLE}>Sample · demo shop</option>
+              </select>
+            </label>
+          )}
+          <ConnectAgent className="dash-ghost" label="Connect agent" url={account?.mcp_url ?? MCP_URL} />
+          {data && (
+            <button type="button" className="dash-primary" disabled={!!making} onClick={() => report("pdf")}>
+              {making === "pdf" ? "Writing PDF…" : "Download PDF report"}
+            </button>
+          )}
+        </div>
+      </header>
+
+      {error && <p className="dash-error" role="alert">{error} <button type="button" className="plain" onClick={loadAccount}>Try again</button></p>}
+
+      {account && !assets.length && !sample && (
+        <section className="dash-empty paper">
+          <p className="kicker">Nothing remembered yet</p>
+          <h2>Your memory is empty.</h2>
+          <p>Connect your coding agent and ask it to scan an asset you own. Every finding, retest and decision lands here, with a VAPT report you can download.</p>
+          <div className="dash-empty-actions">
+            <ConnectAgent className="connect-cta" url={account.mcp_url} />
+            <button type="button" className="dash-ghost dark" onClick={() => setPicked(SAMPLE)}>Explore a sample assessment</button>
+          </div>
+        </section>
+      )}
+
+      {sample && (
+        <p className="sample-note">
+          <strong>Sample data.</strong> The demo shop, assessed by the real code across four releases. Connect your agent to see your own assets here.
+        </p>
+      )}
+
+      {(picked || assets.length > 0) && (
+        <>
+          <div className="dash-tabs" role="tablist" aria-label="Dashboard" ref={tabs} onKeyDown={onKey}>
+            {TABS.map(([id, text]) => (
+              <button
+                key={id} id={`tab-${id}`} type="button" role="tab"
+                aria-selected={tab === id} aria-controls="dash-panel" tabIndex={tab === id ? 0 : -1}
+                onClick={() => show(id)}
+              >
+                {text}
+                {id === "findings" && data && <span className="count">{data.findings.length}</span>}
               </button>
             ))}
           </div>
-          {busy && !memory && <p className="muted">Loading…</p>}
-          {error && <p className="bad">{error}</p>}
-          {memory && (
-            <>
-              <p className="pills">
-                {counts.filter(([, n]) => n).map(([status, n]) => <span key={status} className={`pill ${status}`}>{n} {label(status)}</span>)}
-                {!memory.findings.length && <span className="muted">No findings.</span>}
-              </p>
-              {memory.findings.map((f) => (
-                <div key={f.id} className="finding">
-                  <span className={`pill ${f.status}`}>{label(f.status)}</span> <strong>{f.title}</strong>
-                  <span className="muted"> · {f.severity}{f.endpoint ? ` · ${f.endpoint}` : ""} · {f.id}</span>
-                  <p className="muted">{f.history.map((e) => label(e.status)).filter((s, i, all) => s !== all[i - 1]).join(" → ")}</p>
-                </div>
-              ))}
-              {!!memory.dead_ends.length && <h3>Dead ends</h3>}
-              {memory.dead_ends.map((d, i) => <p key={i}>{d.area}: {d.attempted}. <span className="muted">{d.reason}</span></p>)}
-              {!!memory.decisions.length && <h3>Decisions</h3>}
-              {memory.decisions.map((d, i) => <p key={i}>{d.text}</p>)}
-            </>
-          )}
-          <button type="button" className="plain" disabled={busy} onClick={forget}>Erase this asset&apos;s memory</button>
-        </div>
+
+          <section key={tab} id="dash-panel" className="dash-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+            {loading && <p className="muted">Reading memory…</p>}
+            {tab === "assets" && account && (
+              <AssetsTab account={account} picked={picked} onPick={(space) => { setPicked(space); show("overview"); }} onGone={loadAccount} />
+            )}
+            {tab === "activity" && account && <ActivityTab account={account} data={data} />}
+            {data && tab === "overview" && <OverviewTab data={data} onOpen={(id) => { setFocus(id); show("findings"); }} onTab={show} />}
+            {data && tab === "findings" && <FindingsTab data={data} focus={focus} setFocus={setFocus} />}
+            {data && tab === "retests" && <RetestsTab data={data} onOpen={(id) => { setFocus(id); show("findings"); }} />}
+            {data && tab === "surface" && <SurfaceTab data={data} onOpen={(id) => { setFocus(id); show("findings"); }} />}
+            {data && tab === "reports" && <ReportsTab data={data} base={picked === SAMPLE ? "sample" : `assets/${picked}`} issued={issued} engagement={engagement} onSign={sign} making={making} onDownload={report} />}
+          </section>
+        </>
       )}
-    </li>
+    </div>
   );
 }

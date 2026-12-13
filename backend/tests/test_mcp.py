@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
 from app import mcp_server
-from securityvalley.memory import AssetMemory, Finding
+from securityvalley.memory import AssetMemory, Finding, report
 from securityvalley.memory.account import workspace_for
 from securityvalley.memory.assets import asset_from_target
 from securityvalley.memory.remote import RemoteGeniffy
@@ -311,3 +311,90 @@ def test_reports_download_only_for_their_owner(client: TestClient, signer: Signe
     assert client.get(url, headers=signer.website("user_b")).status_code == 404
     assert client.get(url).status_code == 401
     assert client.get(url, params={"format": "html"}, headers=site).status_code == 422
+
+    signed = client.get(
+        url, params={"format": "json", "client": "Para Shop", "prepared_by": "Asha"}, headers=site
+    ).json()
+    assert signed["engagement"] == {"client": "Para Shop", "prepared_by": "Asha", "reviewed_by": ""}
+    too_long = {"format": "json", "client": "x" * 121}
+    assert client.get(url, params=too_long, headers=site).status_code == 422
+
+    # The dashboard reads the same data without a download being logged.
+    before = len(client.get("/api/account", headers=site).json()["activity"])
+    shown = client.get(f"/api/assets/{space}/assessment", headers=site)
+    assert shown.json()["findings"][0]["cwe"] == "CWE-89"
+    assert len(client.get("/api/account", headers=site).json()["activity"]) == before
+    assert client.get(f"/api/assets/{space}/assessment", headers=signer.website("user_b")).status_code == 404
+
+
+def test_sample_assessment_is_a_current_report(client: TestClient, signer: Signer) -> None:
+    site = signer.website()
+    sample = client.get("/api/sample/assessment", headers=site).json()
+    assert sample["schema"] == report.SCHEMA
+    body = {k: v for k, v in sample.items() if k not in report._SEAL}
+    assert report._seal(body, sample["generated_at"], "")["content_sha256"] == sample["content_sha256"]
+    assert {f["status"] for f in sample["findings"]} == {"open", "regressed", "accepted_risk"}
+
+    pdf = client.get("/api/sample/report", params={"client": "Para Shop"}, headers=site)
+    assert pdf.content.startswith(b"%PDF")
+    md = client.get("/api/sample/report", params={"format": "markdown"}, headers=site).text
+    assert "## 4. Detailed findings" in md
+    assert client.get("/api/sample/assessment").status_code == 401
+
+
+def test_downloaded_reports_are_kept_as_they_were(
+    client: TestClient, signer: Signer, geniffy: Any
+) -> None:
+    agent, site = signer.agent(), signer.website()
+    finding = {"target": SHOP, "title": "SQL injection in search", "severity": "high"}
+    call(client, agent, "record_finding", category="sql-injection", **finding)
+    space = client.get("/api/account", headers=site).json()["assets"][0]["space"]
+    history = f"/api/assets/{space}/reports"
+    assert client.get(history, headers=site).json() == {"reports": []}
+
+    first = client.get(f"/api/assets/{space}/report", params={"format": "json"}, headers=site).json()
+    client.get(f"/api/assets/{space}/report", headers=site)  # the same records: the same version
+    call(client, agent, "record_finding", category="xss", **{**finding, "title": "Stored XSS"})
+    client.get(f"/api/assets/{space}/report", params={"client": "Para Shop"}, headers=site)
+
+    kept = client.get(history, headers=site).json()["reports"]
+    assert len(kept) == 2
+    old = next(entry for entry in kept if entry["report_id"] == first["report_id"])
+    assert old["downloads"] == 2
+    assert old["formats"] == ["json", "pdf"]
+    assert old["findings"] == 1
+    assert next(entry for entry in kept if entry is not old)["client"] == "Para Shop"
+
+    again = client.get(f"{history}/{first['report_id']}", params={"format": "json"}, headers=site)
+    assert again.json() == first  # one finding, though memory now holds two
+    assert client.get(f"{history}/{first['report_id']}", headers=site).content.startswith(b"%PDF")
+
+    other = signer.website("user_b")
+    assert client.get(history, headers=other).status_code == 404
+    assert client.get(f"{history}/{first['report_id']}", headers=other).status_code == 404
+    assert client.get(f"{history}/../../assets", headers=site).status_code == 404
+    assert client.get(f"{history}/{'0' * 16}", headers=site).status_code == 404
+
+    # Erasing the asset takes its kept reports with it.
+    files = geniffy._spaces[f"sv_{workspace_for('user_1')}_account"]["files"]
+    assert any(path.startswith(f"/reports/{space}/") for path in files)
+    client.post(f"/api/assets/{space}/forget", headers=site)
+    assert not any(path.startswith(f"/reports/{space}/") for path in files)
+
+
+def test_a_kept_report_that_was_changed_is_refused(
+    client: TestClient, signer: Signer, geniffy: Any
+) -> None:
+    site = signer.website()
+    client.get("/api/sample/report", params={"client": "Para Shop"}, headers=site)
+    (kept,) = client.get("/api/sample/reports", headers=site).json()["reports"]
+    assert kept["document_id"].startswith("SV-2026-")
+    assert kept["unresolved"] == 3
+
+    account = f"sv_{workspace_for('user_1')}_account"
+    path = f"/reports/sample/{kept['report_id']}.json"
+    copy = json.loads(geniffy._spaces[account]["files"][path])
+    copy["findings"] = copy["findings"][:1]
+    geniffy._spaces[account]["files"][path] = json.dumps(copy)
+    assert client.get(f"/api/sample/reports/{kept['report_id']}", headers=site).status_code == 404
+

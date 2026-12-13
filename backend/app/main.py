@@ -11,10 +11,11 @@ import threading
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
@@ -22,6 +23,7 @@ from shop import make_server
 from starlette.routing import Route
 
 from securityvalley.memory import Asset, AssetMemory, MemoryUnavailableError, report
+from securityvalley.memory.account import SAMPLE as SAMPLE_SPACE
 from securityvalley.memory.account import Account, workspace_for
 from securityvalley.memory.remote import OPERATIONS, serve
 from securityvalley.memory.store import get_client
@@ -197,6 +199,13 @@ def show_asset(space: str, user: WebsiteUser) -> dict[str, Any]:
     return {"asset": memory.asset.identity, "base_url": memory.asset.base_url, **_memory(memory)}
 
 
+@app.get("/api/assets/{space}/assessment")
+def show_assessment(space: str, user: WebsiteUser) -> dict[str, Any]:
+    """The report's data for the dashboard: findings with proof, CVSS, impact and fix."""
+    actions_today.take()
+    return report.build(_owned(Account(user), space))
+
+
 REPORT_TYPES = {
     "pdf": ("pdf", "application/pdf"),
     "markdown": ("md", "text/markdown; charset=utf-8"),
@@ -204,14 +213,11 @@ REPORT_TYPES = {
 }
 
 
-@app.get("/api/assets/{space}/report")
-def download_report(
-    space: str, user: WebsiteUser, format: Literal["pdf", "markdown", "json"] = "pdf"
-) -> Response:
-    actions_today.take()
-    account = Account(user)
-    memory = _owned(account, space)
-    data = report.build(memory)
+Format = Literal["pdf", "markdown", "json"]
+ClientName = Annotated[str, Query(max_length=120)]
+
+
+def _report_file(data: dict[str, Any], format: Format) -> Response:
     if format == "pdf":
         body: bytes = report.to_pdf(data)
     elif format == "markdown":
@@ -219,7 +225,6 @@ def download_report(
     else:
         body = json.dumps(data, indent=2, ensure_ascii=False).encode()
     extension, media_type = REPORT_TYPES[format]
-    account.log("report", memory.asset.identity, f"Downloaded the {format} report")
     return Response(
         body,
         media_type=media_type,
@@ -229,6 +234,93 @@ def download_report(
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+@app.get("/api/assets/{space}/report")
+def download_report(  # noqa: PLR0913
+    space: str,
+    user: WebsiteUser,
+    format: Format = "pdf",
+    client: ClientName = "",
+    prepared_by: ClientName = "",
+    reviewed_by: ClientName = "",
+) -> Response:
+    actions_today.take()
+    account = Account(user)
+    memory = _owned(account, space)
+    engagement = {"client": client, "prepared_by": prepared_by, "reviewed_by": reviewed_by}
+    data = report.build(memory, engagement=engagement)
+    account.keep_report(space, data, format)
+    account.log("report", memory.asset.identity, f"Downloaded the {format} report")
+    return _report_file(data, format)
+
+
+@app.get("/api/assets/{space}/reports")
+def list_reports(space: str, user: WebsiteUser) -> dict[str, Any]:
+    """Every version of this asset's report that was downloaded, newest first."""
+    actions_today.take()
+    account = Account(user)
+    _owned(account, space)
+    return {"reports": [entry.model_dump() for entry in account.reports(space)]}
+
+
+def _issued_file(account: Account, space: str, report_id: str, format: Format) -> Response:
+    data = account.issued_report(space, report_id)
+    if data is None:
+        raise HTTPException(404, "No such report, or its kept copy no longer matches its hash.")
+    account.keep_report(space, data, format)
+    return _report_file(data, format)
+
+
+@app.get("/api/assets/{space}/reports/{report_id}")
+def download_issued(space: str, report_id: str, user: WebsiteUser, format: Format = "pdf") -> Response:
+    """A report exactly as it was first downloaded, whatever has changed since."""
+    actions_today.take()
+    account = Account(user)
+    memory = _owned(account, space)
+    response = _issued_file(account, space, report_id, format)
+    account.log("report", memory.asset.identity, f"Downloaded report {report_id} again as {format}")
+    return response
+
+
+# A finished assessment of the demo shop, made by the real code across four releases, so a new
+# account can see the dashboard and its reports before connecting an agent.
+SAMPLE: dict[str, Any] = json.loads(
+    (Path(__file__).parent / "sample-assessment.json").read_text(encoding="utf-8")
+)
+
+
+@app.get("/api/sample/assessment")
+def show_sample(user: WebsiteUser) -> dict[str, Any]:
+    actions_today.take()
+    return SAMPLE
+
+
+@app.get("/api/sample/report")
+def download_sample(
+    user: WebsiteUser,
+    format: Format = "pdf",
+    client: ClientName = "",
+    prepared_by: ClientName = "",
+    reviewed_by: ClientName = "",
+) -> Response:
+    actions_today.take()
+    engagement = {"client": client, "prepared_by": prepared_by, "reviewed_by": reviewed_by}
+    data = report.with_engagement(SAMPLE, engagement)
+    Account(user).keep_report(SAMPLE_SPACE, data, format)
+    return _report_file(data, format)
+
+
+@app.get("/api/sample/reports")
+def list_sample_reports(user: WebsiteUser) -> dict[str, Any]:
+    actions_today.take()
+    return {"reports": [entry.model_dump() for entry in Account(user).reports(SAMPLE_SPACE)]}
+
+
+@app.get("/api/sample/reports/{report_id}")
+def download_sample_issued(report_id: str, user: WebsiteUser, format: Format = "pdf") -> Response:
+    actions_today.take()
+    return _issued_file(Account(user), SAMPLE_SPACE, report_id, format)
 
 
 @app.post("/api/assets/{space}/forget")

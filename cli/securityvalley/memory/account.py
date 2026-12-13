@@ -1,8 +1,11 @@
 """One signed-in person's corner of Geniffy: their assets and what they did, for the website.
 
 Each person gets a workspace named after their account, so the spaces of their assets can
-never be reached from anyone else's. Their own account space keeps an index of those assets
-and a short log of recent actions.
+never be reached from anyone else's. Their own account space keeps an index of those assets,
+a short log of recent actions, and every report they downloaded.
+
+Reports are kept here rather than in the asset's space, where Geniffy would learn each copy
+again and an agent's briefing would fill up with old reports. A CLI can never write here.
 """
 
 import contextlib
@@ -10,7 +13,7 @@ import hashlib
 import json
 import re
 import threading
-from typing import Any
+from typing import Any, Literal
 
 from geniffy import NotFoundError
 from pydantic import BaseModel, Field
@@ -18,14 +21,21 @@ from pydantic import BaseModel, Field
 from .assets import Asset, asset_from_target, space_for
 from .models import now
 from .redact import redact
+from .report import sealed
 from .store import AssetMemory, _guarded, get_client
 
 
 ACTIVITY = "/activity/log.json"
 ASSETS = "/assets/"
+REPORTS = "/reports/"
 KEEP_EVENTS = 200
+KEEP_REPORTS = 50
+SAMPLE = "sample"
 _MAX_SUMMARY = 300
 _SPACE = re.compile(r"[a-z0-9_-]{1,120}")
+_REPORT_ID = re.compile(r"[0-9a-f]{16}")
+
+ReportFormat = Literal["pdf", "markdown", "json"]
 
 # One process serves the website, so a lock per person keeps the log's read and write together.
 _locks: dict[str, threading.Lock] = {}
@@ -51,6 +61,41 @@ class AssetEntry(BaseModel):
     base_url: str | None = None
     first_seen: str = Field(default_factory=now)
     last_used: str = Field(default_factory=now)
+
+
+class IssuedReport(BaseModel):
+    """One version of an asset's report, as someone downloaded it."""
+
+    report_id: str
+    document_id: str
+    content_sha256: str
+    generated_at: str
+    last_downloaded: str = Field(default_factory=now)
+    downloads: int = 0
+    formats: list[str] = Field(default_factory=list)
+    client: str = ""
+    prepared_by: str = ""
+    reviewed_by: str = ""
+    overall_risk: str = ""
+    findings: int = 0
+    unresolved: int = 0
+
+    @classmethod
+    def of(cls, report: dict[str, Any]) -> "IssuedReport":
+        summary, engagement = report["summary"], report.get("engagement") or {}
+        totals = summary.get("totals") or {}
+        return cls(
+            report_id=report["report_id"],
+            document_id=report["document_id"],
+            content_sha256=report["content_sha256"],
+            generated_at=report["generated_at"],
+            client=engagement.get("client", ""),
+            prepared_by=engagement.get("prepared_by", ""),
+            reviewed_by=engagement.get("reviewed_by", ""),
+            overall_risk=summary.get("overall_risk", ""),
+            findings=len(report["findings"]),
+            unresolved=totals.get("open", 0) + totals.get("regressed", 0),
+        )
 
 
 class Account:
@@ -132,6 +177,7 @@ class Account:
         if not self.can_use(space):
             return
         self._client.forget_space(space)
+        self._mem.files.delete_prefix(f"{REPORTS}{space}/")
         with contextlib.suppress(NotFoundError):
             self._mem.files.delete(f"{ASSETS}{space}")
 
@@ -164,6 +210,83 @@ class Account:
                 json.dumps([e.model_dump() for e in events]),
                 labels={"project": self._mem_name(), "kind": "activity"},
             )
+
+    # Reports someone downloaded
+
+    def _reports_folder(self, space: str) -> str | None:
+        """Where an asset's reports are kept: only this person's own assets, or the sample."""
+        if space == SAMPLE or self._entry(space) is not None:
+            return f"{REPORTS}{space}/"
+        return None
+
+    def _issued(self, folder: str) -> list[IssuedReport]:
+        try:
+            raw = json.loads(self._mem.files.get(f"{folder}index.json").text)
+        except (NotFoundError, ValueError):
+            return []
+        issued = []
+        for item in raw if isinstance(raw, list) else []:
+            try:
+                issued.append(IssuedReport.model_validate(item))
+            except ValueError:
+                continue
+        return issued
+
+    @_guarded
+    def keep_report(
+        self, space: str, report: dict[str, Any], file_format: ReportFormat
+    ) -> IssuedReport | None:
+        """Keep a downloaded report, so the same document can be had again later.
+
+        The same records for the same client make the same report, which is kept once and
+        counted again. Only the newest KEEP_REPORTS versions of an asset are kept.
+        """
+        folder = self._reports_folder(space)
+        if folder is None or not sealed(report):
+            return None
+        labels = {"project": self._mem_name(), "kind": "report"}
+        with self._lock:
+            issued = self._issued(folder)
+            entry = next((e for e in issued if e.report_id == report["report_id"]), None)
+            if entry is None:
+                self._mem.files.put(
+                    f"{folder}{report['report_id']}.json", json.dumps(report), labels=labels
+                )
+                entry = IssuedReport.of(report)
+                issued.append(entry)
+            entry.downloads += 1
+            entry.last_downloaded = now()
+            if file_format not in entry.formats:
+                entry.formats.append(file_format)
+            issued.sort(key=lambda e: e.generated_at)
+            for old in issued[:-KEEP_REPORTS]:
+                with contextlib.suppress(NotFoundError):
+                    self._mem.files.delete(f"{folder}{old.report_id}.json")
+            self._mem.files.put(
+                f"{folder}index.json",
+                json.dumps([e.model_dump() for e in issued[-KEEP_REPORTS:]]),
+                labels={**labels, "kind": "report-index"},
+            )
+        return entry
+
+    @_guarded
+    def reports(self, space: str) -> list[IssuedReport]:
+        """An asset's downloaded reports, newest first."""
+        folder = self._reports_folder(space)
+        issued = self._issued(folder) if folder else []
+        return sorted(issued, key=lambda e: e.generated_at, reverse=True)
+
+    @_guarded
+    def issued_report(self, space: str, report_id: str) -> dict[str, Any] | None:
+        """A report exactly as it was downloaded, if it is kept and still matches its hash."""
+        folder = self._reports_folder(space)
+        if folder is None or not _REPORT_ID.fullmatch(report_id):
+            return None
+        try:
+            kept = json.loads(self._mem.files.get(f"{folder}{report_id}.json").text)
+        except (NotFoundError, ValueError):
+            return None
+        return kept if sealed(kept) and kept["report_id"] == report_id else None
 
     def _mem_name(self) -> str:
         return f"sv_{self.workspace}_account"

@@ -1,0 +1,424 @@
+{
+ "report_id": "8679a33cd71a0936",
+ "document_id": "SV-2026-8679A33C",
+ "content_sha256": "8679a33cd71a09361ac7c8b7235c0b3a5442ec58e2d395e9b085a1d048abdc62",
+ "generated_at": "2026-12-13T19:18:48+00:00",
+ "tool_version": "",
+ "schema": "securityvalley.report/2",
+ "asset": {
+  "identity": "127.0.0.1:8765 (Para Shop demo)",
+  "kind": "web_application",
+  "base_url": "http://127.0.0.1:8765"
+ },
+ "engagement": {
+  "client": "",
+  "prepared_by": "",
+  "reviewed_by": ""
+ },
+ "classification": "Confidential. Restricted to the asset owner and the people they share it with.",
+ "period": {
+  "first": "2026-12-13T19:18:46+00:00",
+  "last": "2026-12-13T19:18:48+00:00"
+ },
+ "summary": {
+  "posture": "3 unresolved findings (1 regressed, 2 open). Highest unresolved severity: critical.",
+  "overall_risk": "Critical risk",
+  "matrix": {
+   "critical": {
+    "regressed": 0,
+    "open": 1,
+    "accepted_risk": 0,
+    "false_positive": 0,
+    "fixed": 0
+   },
+   "high": {
+    "regressed": 1,
+    "open": 0,
+    "accepted_risk": 0,
+    "false_positive": 0,
+    "fixed": 0
+   },
+   "medium": {
+    "regressed": 0,
+    "open": 1,
+    "accepted_risk": 1,
+    "false_positive": 0,
+    "fixed": 0
+   },
+   "low": {
+    "regressed": 0,
+    "open": 0,
+    "accepted_risk": 0,
+    "false_positive": 0,
+    "fixed": 0
+   },
+   "info": {
+    "regressed": 0,
+    "open": 0,
+    "accepted_risk": 0,
+    "false_positive": 0,
+    "fixed": 0
+   },
+   "other": {
+    "regressed": 0,
+    "open": 0,
+    "accepted_risk": 0,
+    "false_positive": 0,
+    "fixed": 0
+   }
+  },
+  "totals": {
+   "regressed": 1,
+   "open": 2,
+   "accepted_risk": 1,
+   "false_positive": 0,
+   "fixed": 0
+  }
+ },
+ "scope": {
+  "endpoints": [
+   "GET /admin/export",
+   "GET /greet",
+   "GET /orders/{id}",
+   "GET /product",
+   "GET /report",
+   "GET /search"
+  ],
+  "sessions_needed": 1,
+  "replays": 9,
+  "sources": {
+   "securityvalley retest (replayed, no LLM)": 9,
+   "assessment run demo-sample": 6,
+   "a person, from the CLI": 1
+  }
+ },
+ "findings": [
+  {
+   "id": "d170edc4e5",
+   "title": "Customer export open to every signed-in customer",
+   "severity": "critical",
+   "status": "open",
+   "category": "broken-access-control",
+   "cwe": "CWE-285",
+   "owasp": "A01:2021 Broken Access Control",
+   "cvss": {
+    "range": "9.0 to 10.0",
+    "vector": null,
+    "score": null,
+    "rating": null
+   },
+   "fix_window": "0 to 72 hours",
+   "endpoint": "GET /admin/export",
+   "first_recorded": "2026-12-13T19:18:48+00:00",
+   "last_changed": "2026-12-13T19:18:48+00:00",
+   "last_checked_by": "assessment run demo-sample",
+   "last_evidence": "First confirmed",
+   "retest_outcome": "Not yet replayed",
+   "next_step": "Fix it, then confirm with securityvalley retest with a session (--header).",
+   "replayable": true,
+   "details": "The staff-only export checks that a session exists but never checks its role. The demo customer account downloads every user's email and role.",
+   "impact": "Any customer account can download the full user list, including which accounts are staff, which makes those accounts targets.",
+   "remediation": "Check the role on the server for every /admin route and refuse others:\nif role_of(session) != \"admin\":\n    return self._json(403, {\"error\": \"staff only\"})",
+   "proof": {
+    "method": "GET",
+    "path": "/admin/export",
+    "headers": {},
+    "body": null,
+    "expect_status": 200,
+    "expect_contains": "admin@shop.test",
+    "needs_auth": true,
+    "url": "http://127.0.0.1:8765/admin/export",
+    "curl": "curl -i -X GET http://127.0.0.1:8765/admin/export -H 'Cookie: <your session>'",
+    "steps": [
+     "Sign in to the application. The proof needs a session; its cookie was not stored.",
+     "Send the request GET http://127.0.0.1:8765/admin/export",
+     "The finding is present when the response has status 200 and contains \"admin@shop.test\"."
+    ],
+    "fixed_when": "Fixed when a replay of GET /admin/export no longer gets a response that has status 200 and contains \"admin@shop.test\". A 404, a 429 or a server error proves nothing and is reported as inconclusive."
+   },
+   "history": [
+    {
+     "at": "2026-12-13T19:18:48+00:00",
+     "status": "open",
+     "by": "assessment run demo-sample",
+     "run": "demo-sample",
+     "note": "First confirmed"
+    }
+   ],
+   "ref": "SV-01"
+  },
+  {
+   "id": "42e867fa6b",
+   "title": "SQL injection in product search",
+   "severity": "high",
+   "status": "regressed",
+   "category": "sql-injection",
+   "cwe": "CWE-89",
+   "owasp": "A03:2021 Injection",
+   "cvss": {
+    "range": "7.0 to 8.9",
+    "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+    "score": 7.5,
+    "rating": "high"
+   },
+   "fix_window": "7 to 14 days",
+   "endpoint": "GET /search",
+   "first_recorded": "2026-12-13T19:18:46+00:00",
+   "last_changed": "2026-12-13T19:18:48+00:00",
+   "last_checked_by": "securityvalley retest (replayed, no LLM)",
+   "last_evidence": "GET /search answered 500 and the original proof still matches.",
+   "retest_outcome": "Still present on 2026-12-13",
+   "next_step": "Fix it, then confirm with securityvalley retest.",
+   "replayable": true,
+   "details": "The q parameter is pasted into the SQL query. A single quote breaks the query and the database error is returned to the caller.",
+   "impact": "Anyone, without signing in, controls the product search query, and database errors leak its structure. Reading other tables this way is likely but was not attempted.",
+   "remediation": "Bind the search term as a parameter and return a generic error:\nrows = db.execute(\"SELECT name, price FROM products WHERE name LIKE ?\",\n                  (f\"%{term}%\",)).fetchall()\nRelease 2 did exactly this; keep it, and keep this proof in the release checks.",
+   "proof": {
+    "method": "GET",
+    "path": "/search?q='",
+    "headers": {},
+    "body": null,
+    "expect_status": 500,
+    "expect_contains": "unrecognized token",
+    "needs_auth": false,
+    "url": "http://127.0.0.1:8765/search?q='",
+    "curl": "curl -i -X GET 'http://127.0.0.1:8765/search?q='\"'\"''",
+    "steps": [
+     "Send the request GET http://127.0.0.1:8765/search?q='",
+     "The finding is present when the response has status 500 and contains \"unrecognized token\"."
+    ],
+    "fixed_when": "Fixed when a replay of GET /search?q=' no longer gets a response that has status 500 and contains \"unrecognized token\". A 404, a 429 or a server error proves nothing and is reported as inconclusive."
+   },
+   "history": [
+    {
+     "at": "2026-12-13T19:18:46+00:00",
+     "status": "open",
+     "by": "assessment run demo-sample",
+     "run": "demo-sample",
+     "note": "First confirmed"
+    },
+    {
+     "at": "2026-12-13T19:18:47+00:00",
+     "status": "fixed",
+     "by": "securityvalley retest (replayed, no LLM)",
+     "run": "retest",
+     "note": "GET /search answered 200 and the original proof no longer matches."
+    },
+    {
+     "at": "2026-12-13T19:18:47+00:00",
+     "status": "regressed",
+     "by": "securityvalley retest (replayed, no LLM)",
+     "run": "retest",
+     "note": "GET /search answered 500 and the original proof still matches."
+    },
+    {
+     "at": "2026-12-13T19:18:48+00:00",
+     "status": "regressed",
+     "by": "securityvalley retest (replayed, no LLM)",
+     "run": "retest",
+     "note": "GET /search answered 500 and the original proof still matches."
+    }
+   ],
+   "ref": "SV-02"
+  },
+  {
+   "id": "b17061b174",
+   "title": "Any order can be read by changing its number",
+   "severity": "medium",
+   "status": "open",
+   "category": "idor",
+   "cwe": "CWE-639",
+   "owasp": "A01:2021 Broken Access Control",
+   "cvss": {
+    "range": "4.0 to 6.9",
+    "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+    "score": 5.3,
+    "rating": "medium"
+   },
+   "fix_window": "30 days",
+   "endpoint": "GET /orders/{id}",
+   "first_recorded": "2026-12-13T19:18:46+00:00",
+   "last_changed": "2026-12-13T19:18:48+00:00",
+   "last_checked_by": "securityvalley retest (replayed, no LLM)",
+   "last_evidence": "GET /orders/2 answered 200 and the original proof still matches.",
+   "retest_outcome": "Still present on 2026-12-13",
+   "next_step": "Fix it, then confirm with securityvalley retest.",
+   "replayable": true,
+   "details": "Orders are looked up by id with no check that they belong to the caller. Order 2 belongs to another customer and is returned in full.",
+   "impact": "Counting through order numbers reveals other customers' email addresses and what they bought.",
+   "remediation": "Require a session and look the order up with its owner:\nrow = db.execute(\"SELECT * FROM orders WHERE id = ? AND email = ?\",\n                 (order, session_email)).fetchone()\nAnswer 404 when there is no row, so other orders cannot be told apart.",
+   "proof": {
+    "method": "GET",
+    "path": "/orders/2",
+    "headers": {},
+    "body": null,
+    "expect_status": 200,
+    "expect_contains": "ravi@shop.test",
+    "needs_auth": false,
+    "url": "http://127.0.0.1:8765/orders/2",
+    "curl": "curl -i -X GET http://127.0.0.1:8765/orders/2",
+    "steps": [
+     "Send the request GET http://127.0.0.1:8765/orders/2",
+     "The finding is present when the response has status 200 and contains \"ravi@shop.test\"."
+    ],
+    "fixed_when": "Fixed when a replay of GET /orders/2 no longer gets a response that has status 200 and contains \"ravi@shop.test\". A 404, a 429 or a server error proves nothing and is reported as inconclusive."
+   },
+   "history": [
+    {
+     "at": "2026-12-13T19:18:46+00:00",
+     "status": "open",
+     "by": "assessment run demo-sample",
+     "run": "demo-sample",
+     "note": "First confirmed"
+    },
+    {
+     "at": "2026-12-13T19:18:47+00:00",
+     "status": "open",
+     "by": "securityvalley retest (replayed, no LLM)",
+     "run": "retest",
+     "note": "GET /orders/2 answered 200 and the original proof still matches."
+    },
+    {
+     "at": "2026-12-13T19:18:47+00:00",
+     "status": "open",
+     "by": "securityvalley retest (replayed, no LLM)",
+     "run": "retest",
+     "note": "GET /orders/2 answered 200 and the original proof still matches."
+    },
+    {
+     "at": "2026-12-13T19:18:48+00:00",
+     "status": "open",
+     "by": "securityvalley retest (replayed, no LLM)",
+     "run": "retest",
+     "note": "GET /orders/2 answered 200 and the original proof still matches."
+    }
+   ],
+   "ref": "SV-03"
+  },
+  {
+   "id": "717fdc9337",
+   "title": "Reflected cross-site scripting in the greeting",
+   "severity": "medium",
+   "status": "accepted_risk",
+   "category": "reflected-xss",
+   "cwe": "CWE-79",
+   "owasp": "A03:2021 Injection",
+   "cvss": {
+    "range": "4.0 to 6.9",
+    "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+    "score": 6.1,
+    "rating": "medium"
+   },
+   "fix_window": null,
+   "endpoint": "GET /greet",
+   "first_recorded": "2026-12-13T19:18:46+00:00",
+   "last_changed": "2026-12-13T19:18:48+00:00",
+   "last_checked_by": "a person, from the CLI",
+   "last_evidence": "The greeting page is removed in the next release.",
+   "retest_outcome": "Waived by the team",
+   "next_step": "None while the risk stays accepted. Reason given: The greeting page is removed in the next release.",
+   "replayable": true,
+   "details": "The name parameter is written into the page without escaping.",
+   "impact": "A crafted link runs script in the shop's pages for whoever opens it, which can act as that visitor.",
+   "remediation": "Escape the name before writing it: html.escape(name). The team plans to remove the page instead.",
+   "proof": {
+    "method": "GET",
+    "path": "/greet?name=%3Cscript%3Ealert(1)%3C/script%3E",
+    "headers": {},
+    "body": null,
+    "expect_status": 200,
+    "expect_contains": "<script>alert(1)</script>",
+    "needs_auth": false,
+    "url": "http://127.0.0.1:8765/greet?name=%3Cscript%3Ealert(1)%3C/script%3E",
+    "curl": "curl -i -X GET 'http://127.0.0.1:8765/greet?name=%3Cscript%3Ealert(1)%3C/script%3E'",
+    "steps": [
+     "Send the request GET http://127.0.0.1:8765/greet?name=%3Cscript%3Ealert(1)%3C/script%3E",
+     "The finding is present when the response has status 200 and contains \"<script>alert(1)</script>\"."
+    ],
+    "fixed_when": "Fixed when a replay of GET /greet?name=%3Cscript%3Ealert(1)%3C/script%3E no longer gets a response that has status 200 and contains \"<script>alert(1)</script>\". A 404, a 429 or a server error proves nothing and is reported as inconclusive."
+   },
+   "history": [
+    {
+     "at": "2026-12-13T19:18:46+00:00",
+     "status": "open",
+     "by": "assessment run demo-sample",
+     "run": "demo-sample",
+     "note": "First confirmed"
+    },
+    {
+     "at": "2026-12-13T19:18:47+00:00",
+     "status": "open",
+     "by": "securityvalley retest (replayed, no LLM)",
+     "run": "retest",
+     "note": "GET /greet answered 200 and the original proof still matches."
+    },
+    {
+     "at": "2026-12-13T19:18:47+00:00",
+     "status": "open",
+     "by": "securityvalley retest (replayed, no LLM)",
+     "run": "retest",
+     "note": "GET /greet answered 200 and the original proof still matches."
+    },
+    {
+     "at": "2026-12-13T19:18:48+00:00",
+     "status": "open",
+     "by": "securityvalley retest (replayed, no LLM)",
+     "run": "retest",
+     "note": "GET /greet answered 200 and the original proof still matches."
+    },
+    {
+     "at": "2026-12-13T19:18:48+00:00",
+     "status": "accepted_risk",
+     "by": "a person, from the CLI",
+     "run": "console",
+     "note": "The greeting page is removed in the next release."
+    }
+   ],
+   "ref": "SV-04"
+  }
+ ],
+ "dead_ends": [
+  {
+   "id": "23b7c4fd18",
+   "area": "GET /product",
+   "attempted": "SQL injection on the id parameter (quote, boolean and UNION payloads)",
+   "reason": "The query is parameterised; every payload returns 404 not found.",
+   "retry_when": "the product lookup is rewritten",
+   "at": "2026-12-13T19:18:46+00:00",
+   "by": "assessment run demo-sample"
+  },
+  {
+   "id": "8f6e20ce76",
+   "area": "GET /report",
+   "attempted": "SQL injection on the id parameter",
+   "reason": "The error only echoes the input; non-numeric ids are rejected before the query, which is parameterised. The page is slow (1.5 s), so it costs time to re-test.",
+   "retry_when": "the report engine changes",
+   "at": "2026-12-13T19:18:48+00:00",
+   "by": "assessment run demo-sample"
+  }
+ ],
+ "decisions": [
+  {
+   "id": "df15e4e38a8",
+   "text": "Sign-in pages are out of scope for password guessing; the proxy rate-limits them.",
+   "at": "2026-12-13T19:18:46+00:00"
+  }
+ ],
+ "history": [
+  {
+   "day": "2026-12-13",
+   "by": "assessment run demo-sample",
+   "what": "4 confirmed, 2 dead ends recorded"
+  },
+  {
+   "day": "2026-12-13",
+   "by": "securityvalley retest (replayed, no LLM)",
+   "what": "1 fixed, 1 regressed, 7 still present"
+  },
+  {
+   "day": "2026-12-13",
+   "by": "a person, from the CLI",
+   "what": "1 accepted as risk"
+  }
+ ]
+}

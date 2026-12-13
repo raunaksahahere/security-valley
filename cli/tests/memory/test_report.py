@@ -186,3 +186,12 @@ def test_regression_is_called_out(remember: Callable[..., AssetMemory]) -> None:
 
     assert any("the fix was lost" in line for line in report.executive(data))
     assert data["findings"][0]["retest_outcome"].startswith("Still present on")
+
+
+def test_engagement_changes_are_sealed_again(remember: Callable[..., AssetMemory]) -> None:
+    data = report.build(_filled(remember), generated_at="2026-12-14T10:00:00+00:00")
+    signed = report.with_engagement(data, {"client": "Para Shop"})
+
+    assert signed["engagement"]["client"] == "Para Shop"
+    assert signed["content_sha256"] != data["content_sha256"]
+    assert report.with_engagement(signed, {}) == data
