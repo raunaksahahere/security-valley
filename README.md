@@ -27,7 +27,8 @@
 | | |
 | --- | --- |
 | Video (3 minutes) | To be added |
-| Live showcase | To be added |
+| Live site | [security-valley.vercel.app](https://security-valley.vercel.app) (sign in to try the demo) |
+| MCP server | `https://security-valley-showcase.onrender.com/mcp` |
 | Slides | [docs/slides.pdf](docs/slides.pdf) ([PowerPoint](docs/slides.pptx)) |
 | Memory on vs off, Haiku vs Sonnet | raw runs in [docs/results/comparison.jsonl](docs/results/comparison.jsonl) |
 | Problem statement | PS-06 · Open Innovation ([all statements](https://www.buildathon.studio1hq.com/problem-statements)) |
