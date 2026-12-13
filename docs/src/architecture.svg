@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" font-family="'Host Grotesk', 'Segoe UI', Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#3d3a36"/>
+    </marker>
+    <marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#f26a1b"/>
+    </marker>
+    <style>
+      .box { fill: #ffffff; stroke: #d9d3ca; stroke-width: 1.5; }
+      .t { font-size: 24px; fill: #0d0d0c; font-weight: 600; }
+      .s { font-size: 17px; fill: #5c5955; }
+      .tl { font-size: 24px; fill: #ffffff; font-weight: 600; }
+      .sl { font-size: 17px; fill: #c9c9cc; }
+      .k { font-size: 14px; letter-spacing: 2.5px; fill: #f26a1b; font-weight: 600; }
+      .lab { font-size: 15px; fill: #3d3a36; }
+      .labo { font-size: 15px; fill: #c4500d; font-weight: 600; letter-spacing: 1px; }
+      .line { stroke: #3d3a36; stroke-width: 2; fill: none; }
+      .lineo { stroke: #f26a1b; stroke-width: 2.5; fill: none; stroke-dasharray: 9 6; }
+      .code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 17px; fill: #f5ff7d; }
+    </style>
+  </defs>
+  <rect width="1600" height="900" fill="#f8f6f2"/>
+
+  <text x="60" y="66" class="k">SECURITY VALLEY · ARCHITECTURE</text>
+  <text x="60" y="110" font-size="38" fill="#0d0d0c" font-weight="600">Your agent tests. Security Valley remembers.</text>
+
+  <!-- People's side -->
+  <text x="100" y="345" class="k">YOU</text>
+  <rect x="100" y="360" width="380" height="100" rx="20" class="box"/>
+  <text x="126" y="398" class="t">Coding agent</text>
+  <text x="126" y="428" class="s">Claude Code, Codex or Cursor, over MCP</text>
+  <rect x="100" y="480" width="380" height="100" rx="20" class="box"/>
+  <text x="126" y="518" class="t">securityvalley CLI</text>
+  <text x="126" y="548" class="s">Docker scans, retest in CI, memory</text>
+  <rect x="100" y="600" width="380" height="100" rx="20" class="box"/>
+  <text x="126" y="638" class="t">Website on Vercel</text>
+  <text x="126" y="668" class="s">dashboard, history, setup, demo</text>
+
+  <!-- Clerk -->
+  <rect x="620" y="140" width="400" height="90" rx="20" fill="#f5ff7d" stroke="#d9df5a" stroke-width="1.5"/>
+  <text x="646" y="178" class="t">Clerk</text>
+  <text x="646" y="206" font-size="17" fill="#3a3d00">email and password · OAuth with PKCE</text>
+  <path class="line" d="M290 358 V185 H616" marker-end="url(#a)"/>
+  <text x="304" y="174" class="lab">everyone signs in through the browser</text>
+  <path class="line" d="M820 230 V266" marker-end="url(#a)"/>
+  <text x="832" y="254" class="lab">signed tokens</text>
+
+  <!-- API -->
+  <rect x="620" y="270" width="400" height="460" rx="24" fill="#1c1c1d"/>
+  <text x="646" y="312" class="tl">Security Valley API</text>
+  <text x="646" y="340" class="sl">on Render · checks every token and</text>
+  <text x="646" y="362" class="sl">works only in that person's spaces</text>
+  <rect x="646" y="382" width="348" height="56" rx="12" fill="#2b2b2d"/>
+  <text x="666" y="416" class="code">/mcp</text>
+  <text x="736" y="416" class="sl">14 tools: scan, retest, record…</text>
+  <rect x="646" y="502" width="348" height="56" rx="12" fill="#2b2b2d"/>
+  <text x="666" y="536" class="code">/api/cli</text>
+  <text x="766" y="536" class="sl">memory for the CLI</text>
+  <rect x="646" y="622" width="348" height="56" rx="12" fill="#2b2b2d"/>
+  <text x="666" y="656" class="code">/api</text>
+  <text x="736" y="656" class="sl">dashboard and showcase</text>
+
+  <path class="line" d="M480 410 H642" marker-end="url(#a)"/>
+  <text x="500" y="400" class="lab">tool calls</text>
+  <path class="line" d="M480 530 H642" marker-end="url(#a)"/>
+  <text x="500" y="520" class="lab">memory calls</text>
+  <path class="line" d="M480 650 H642" marker-end="url(#a)"/>
+  <text x="500" y="640" class="lab">session</text>
+
+  <!-- Geniffy -->
+  <text x="1160" y="255" class="k">MEMORY</text>
+  <rect x="1160" y="270" width="380" height="460" rx="20" class="box"/>
+  <text x="1186" y="312" class="t">Geniffy</text>
+  <text x="1186" y="340" class="s">the only store; its key stays on Render</text>
+  <rect x="1186" y="370" width="328" height="160" rx="14" fill="#f7eedf"/>
+  <text x="1206" y="406" font-size="19" fill="#0d0d0c" font-weight="600">One space per asset</text>
+  <text x="1206" y="438" class="s">findings with replayable proofs</text>
+  <text x="1206" y="464" class="s">dead ends and team decisions</text>
+  <text x="1206" y="490" class="s">open, fixed or regressed history</text>
+  <rect x="1186" y="550" width="328" height="150" rx="14" fill="#f7eedf"/>
+  <text x="1206" y="586" font-size="19" fill="#0d0d0c" font-weight="600">One account space</text>
+  <text x="1206" y="618" class="s">the asset list and recent activity</text>
+  <text x="1206" y="644" class="s">that the dashboard shows</text>
+
+  <path class="line" d="M1020 500 H1156" marker-end="url(#a)"/>
+  <text x="1034" y="470" class="lab">recall, save,</text>
+  <text x="1034" y="490" class="lab">retest, forget</text>
+
+  <!-- Testing traffic stays on the person's side -->
+  <rect x="100" y="770" width="1440" height="86" rx="20" fill="#fff" stroke="#f26a1b" stroke-width="2"/>
+  <text x="126" y="808" class="t">Your asset under test</text>
+  <text x="126" y="836" class="s">only what you own or may test · your agent and the CLI send every request to it; the API never does</text>
+  <path class="lineo" d="M98 410 H66 V812 H96" marker-end="url(#o)"/>
+  <path class="lineo" d="M98 530 H66"/>
+  <text transform="translate(54 720) rotate(-90)" class="labo">TEST REQUESTS</text>
+</svg>

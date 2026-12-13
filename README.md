@@ -4,7 +4,7 @@
 
 <h1 align="center">Security Valley</h1>
 
-<p align="center">An AI pentesting CLI that remembers every assessment, for small teams that ship often.</p>
+<p align="center">AI pentesting that remembers every assessment, inside the coding agent you already use.</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Buildathon-2026-2f8cff?style=flat-square" alt="Buildathon 2026" />
@@ -41,7 +41,8 @@ this hurts is the developer who also looks after security and has to sort it out
 
 ## What we built
 
-A command line tool. You point it at an asset you own, and it:
+An MCP server for coding agents, a CLI, and a website, all behind Clerk sign-in. You point your
+agent or the CLI at an asset you own, and Security Valley:
 
 - recalls what earlier assessments learned before its AI agents send a single request
 - re-tests every remembered finding and says whether it is open, fixed or **regressed**
@@ -87,16 +88,18 @@ an LLM, so the count is repeatable. Savings in a full agent scan have not been m
 
 ## How it works
 
-```mermaid
-flowchart LR
-  you([You]) --> cli[securityvalley CLI]
-  cli -->|briefing and records| agent[AI agents]
-  agent -->|findings, dead ends, handoff| memory[memory package]
-  cli -->|retest| memory
-  memory <--> geniffy[(Geniffy<br/>one space per asset)]
-  agent --> sandbox[Docker sandbox] --> asset[Your asset]
-  site[frontend on Vercel] --> api[backend on Render] --> memory
-```
+![Architecture: coding agent, CLI and website sign in with Clerk, call the Security Valley API, which keeps memory in Geniffy](docs/architecture.png)
+
+1. Add the MCP server to your agent and pick it in `/mcp`. The agent opens a browser, you sign in
+   to Security Valley with Clerk, approve access, and go back to your agent.
+2. `scan` gives the agent the target's history from Geniffy and a task. The agent tests the target
+   itself and saves what it finds with `record_finding` and `record_dead_end`.
+3. `retest` returns every remembered proof. The agent replays them and saves each result, so a
+   finding becomes fixed or **regressed**.
+
+The API never sends a request to a target: every test request comes from your agent or the CLI.
+It holds the Geniffy key, checks each Clerk token, and only touches the spaces of the signed-in
+account. The website shows that account's assets, findings and recent activity.
 
 ## Project structure
 
@@ -107,19 +110,32 @@ flowchart LR
 │   ├── securityvalley/interface/ # commands, the full-screen UI, and --agent:
 │   │                             #   own_agent.py, agent_events.py, agent_bridge.py
 │   └── tests/                    # memory/ and interface/
-├── docs/                         # slides, and proof that the coding agent uses Geniffy
+├── docs/                         # slides, architecture.png (source in docs/src)
 ├── demo/shop.py                  # a deliberately vulnerable shop in five releases
 ├── scripts/                      # host a model yourself, and warm its cache
-├── frontend/                     # Next.js showcase for Vercel
-├── backend/                      # showcase API for Render, runs the CLI's memory package
+├── frontend/                     # Next.js site for Vercel: Clerk sign-in, dashboard, demo
+├── backend/                      # API for Render: the MCP server at /mcp, the CLI's memory, the site
 └── .env.example                  # every key the CLI needs, no values
 ```
 
 ## Run it locally
 
-You need Python 3.12 or newer and a [Geniffy key](https://geniffy.com/app/keys). On Debian or
-Ubuntu, first run `sudo apt install python3-venv`. A full `scan` also needs
-Docker and an LLM key.
+### Connect your coding agent
+
+The quickest way in needs nothing installed. Add the server and sign in when your agent asks:
+
+```bash
+claude mcp add --transport http security-valley https://security-valley-showcase.onrender.com/mcp
+```
+
+Then type `/mcp`, choose `security-valley` and sign in in the browser. Codex
+(`config.toml`, then `codex mcp login`) and Cursor (`mcp.json`) work the same way; the website's
+dashboard has the exact lines. Ask the agent to `scan` an asset you own.
+
+### Install the CLI
+
+You need Python 3.12 or newer. On Debian or Ubuntu, first run `sudo apt install python3-venv`.
+A full `scan` without your own agent also needs Docker and an LLM key.
 
 ```bash
 git clone https://github.com/raunaksahahere/security-valley.git
@@ -128,7 +144,11 @@ cp .env.example .env            # fill it in, it is ignored by git
 set -a; source .env; set +a
 python3 -m venv .venv && source .venv/bin/activate
 pip install ./cli
+securityvalley login            # opens Clerk in the browser
 ```
+
+The CLI keeps its sign-in in `~/.securityvalley`, readable only by you, and sends all memory
+through the API, so it needs no Geniffy key. `securityvalley whoami` and `logout` do what they say.
 
 `SECURITYVALLEY_LLM` takes any [LiteLLM](https://docs.litellm.ai/docs/providers) model name. Every
 scan request carries about 21,000 tokens of instructions, so free plans with a low limit per minute
@@ -155,7 +175,7 @@ Docker.
 - In the full-screen view Claude Code may only run `curl` as a shell command.
 - The agent runs on your computer, not in the Docker sandbox. Codex keeps its own sandbox, with
   network access on. Test only what you own or have permission to test.
-- The agent does not get the Geniffy key.
+- The agent never gets a Geniffy key; nobody but the API has one.
 
 ### Use a model you host yourself
 

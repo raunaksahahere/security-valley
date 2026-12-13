@@ -26,7 +26,7 @@ from .credentials import Credentials, get_credentials, save_credentials
 DEFAULT_API_URL = "https://security-valley-showcase.onrender.com"
 CALLBACK_HOST = "127.0.0.1"
 CALLBACK_PORT = int(os.getenv("SECURITYVALLEY_CALLBACK_PORT", "54321"))
-SCOPES = "openid profile email offline_access"
+SCOPES = "profile email offline_access"
 WAIT_SECONDS = 300
 
 
