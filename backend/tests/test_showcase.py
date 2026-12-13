@@ -67,3 +67,8 @@ def test_daily_limit_stops_actions(
     monkeypatch.setattr(main, "actions_today", main.DailyLimit(1))
     assert client.get("/api/memory", headers=signer.website()).status_code == 200
     assert client.get("/api/memory", headers=signer.website()).status_code == 429
+
+
+def test_health_answers_uptime_monitors(client: TestClient) -> None:
+    assert client.get("/health").json() == {"status": "ok"}
+    assert client.head("/health").status_code == 200

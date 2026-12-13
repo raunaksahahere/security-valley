@@ -134,7 +134,9 @@ class DecisionBody(BaseModel):
     text: str = Field(min_length=3, max_length=200)
 
 
-@app.get("/health")
+# HEAD too: uptime monitors such as UptimeRobot check with HEAD, which keeps the free
+# instance awake.
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
