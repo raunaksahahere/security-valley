@@ -218,6 +218,31 @@ async def test_bad_replay_check_is_refused(remember: Remember) -> None:
     assert remember().findings() == []
 
 
+async def test_bad_cvss_vector_is_refused_and_good_fields_are_kept(
+    remember: Remember, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(tracer, "_global_tracer", tracer.Tracer("run-1"))
+    set_memory_session(MemorySession([remember()]))
+    fields = {"title": "IDOR", "content": "c", "severity": "medium", "category": "idor"}
+    refused = await execute_tool("create_vulnerability_report", **fields, cvss_vector="6.5")
+    assert not refused["success"]
+    assert "cvss_vector" in refused["message"]
+    assert remember().findings() == []
+
+    saved = await execute_tool(
+        "create_vulnerability_report",
+        **fields,
+        impact="Reads other orders.",
+        remediation="Filter by owner.",
+        cvss_vector="CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+    )
+    assert saved["success"], saved
+    [finding] = remember().findings()
+    assert (finding.impact, finding.remediation) == ("Reads other orders.", "Filter by owner.")
+    assert finding.cvss.startswith("CVSS:3.1/AV:N")
+
+
 def test_geniffy_errors_become_one_readable_error(remember: Remember, mocker: Any) -> None:
     memory = remember()
     mocker.patch.object(memory._mem, "briefing", side_effect=APIConnectionError("No network"))

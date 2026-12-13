@@ -6,6 +6,7 @@ from securityvalley.memory import (
     Finding,
     MemoryUnavailableError,
     ReplayCheck,
+    cvss,
     get_memory_session,
 )
 from securityvalley.tools.registry import register_tool
@@ -26,6 +27,19 @@ def _remember(finding: Finding) -> dict[str, Any]:
     }
 
 
+def _invalid(title: str, content: str, severity: str) -> str | None:
+    if not title or not title.strip():
+        return "Title cannot be empty"
+    if not content or not content.strip():
+        return "Content cannot be empty"
+    if not severity or not severity.strip():
+        return "Severity cannot be empty"
+    valid_severities = ["critical", "high", "medium", "low", "info"]
+    if severity.lower() not in valid_severities:
+        return f"Invalid severity '{severity}'. Must be one of: {', '.join(valid_severities)}"
+    return None
+
+
 @register_tool(sandbox_execution=False)
 def create_vulnerability_report(
     title: str,
@@ -34,21 +48,11 @@ def create_vulnerability_report(
     category: str = "",
     endpoint: str = "",
     replay_check: dict[str, Any] | None = None,
+    impact: str = "",
+    remediation: str = "",
+    cvss_vector: str = "",
 ) -> dict[str, Any]:
-    validation_error = None
-    if not title or not title.strip():
-        validation_error = "Title cannot be empty"
-    elif not content or not content.strip():
-        validation_error = "Content cannot be empty"
-    elif not severity or not severity.strip():
-        validation_error = "Severity cannot be empty"
-    else:
-        valid_severities = ["critical", "high", "medium", "low", "info"]
-        if severity.lower() not in valid_severities:
-            validation_error = (
-                f"Invalid severity '{severity}'. Must be one of: {', '.join(valid_severities)}"
-            )
-
+    validation_error = _invalid(title, content, severity)
     check = None
     if not validation_error and replay_check:
         try:
@@ -56,6 +60,12 @@ def create_vulnerability_report(
         except ValidationError as e:
             problems = "; ".join(str(error["msg"]) for error in e.errors())
             validation_error = f"Invalid replay_check: {problems}"
+
+    if not validation_error and cvss_vector.strip():
+        try:
+            cvss.normalise(cvss_vector)
+        except ValueError as e:
+            validation_error = f"Invalid cvss_vector: {e}"
 
     if validation_error:
         return {"success": False, "message": validation_error}
@@ -74,6 +84,9 @@ def create_vulnerability_report(
                 title=title.strip(),
                 severity=severity.lower(),
                 details=content.strip(),
+                impact=impact.strip(),
+                remediation=remediation.strip(),
+                cvss=cvss_vector.strip(),
                 category=category.strip(),
                 endpoint=endpoint.strip(),
                 check=check,

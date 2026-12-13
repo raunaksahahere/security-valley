@@ -156,6 +156,9 @@ class AssetMemory:
 
         known.severity = finding.severity
         known.details = finding.details or known.details
+        known.impact = finding.impact or known.impact
+        known.remediation = finding.remediation or known.remediation
+        known.cvss = finding.cvss or known.cvss
         known.check = finding.check or known.check
         # A person's "accepted risk" or "false positive" outlives the agent finding it again.
         if known.status in ("open", "fixed", "regressed"):

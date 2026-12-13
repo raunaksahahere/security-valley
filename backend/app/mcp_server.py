@@ -243,7 +243,16 @@ async def record_finding(
     target: Target,
     title: str,
     severity: Literal["critical", "high", "medium", "low", "info"],
-    details: Annotated[str, Field(description="What it is, the proof and the fix")] = "",
+    details: Annotated[str, Field(description="What fails and why: the root cause")] = "",
+    impact: Annotated[
+        str, Field(description="What an attacker gains, in plain words, from what you saw")
+    ] = "",
+    remediation: Annotated[
+        str, Field(description="The fix for this code, and how to check it holds")
+    ] = "",
+    cvss: Annotated[
+        str, Field(description="Optional CVSS v3.1 base vector, such as CVSS:3.1/AV:N/AC:L/...")
+    ] = "",
     category: Annotated[str, Field(description="Such as sql-injection or idor")] = "",
     endpoint: Annotated[str, Field(description="Such as GET /search")] = "",
     check: Annotated[
@@ -259,6 +268,9 @@ async def record_finding(
             title=title,
             severity=severity,
             details=details,
+            impact=impact,
+            remediation=remediation,
+            cvss=cvss,
             category=category,
             endpoint=endpoint,
             check=check,
@@ -400,14 +412,21 @@ async def forget(target: Target, confirm: bool = False) -> dict[str, Any]:
 
 
 @mcp.tool()
-async def report_findings(target: Target) -> dict[str, Any]:
-    """Write the asset's assessment report for a security analyst, in Markdown: every finding
-    with its proof, how it was last checked and its status history, then dead ends and
-    decisions. Save it to a file or show it as it is. The PDF is on the website dashboard."""
+async def report_findings(
+    target: Target,
+    client: Annotated[str, Field(description="Who the report is for, if the user said")] = "",
+    prepared_by: Annotated[str, Field(description="Who prepared it, if the user said")] = "",
+    reviewed_by: Annotated[str, Field(description="Who reviewed it, if the user said")] = "",
+) -> dict[str, Any]:
+    """Write the asset's VAPT report in Markdown: executive summary, scope and method, a
+    findings index with severity, CVSS and CWE, one card per finding with impact, steps to
+    reproduce, fix and status history, a remediation roadmap and retest tracker. Save it to a
+    file or show it as it is. The PDF is on the website dashboard."""
 
     def work() -> dict[str, Any]:
         account, memory = _open(target)
-        data = report.build(memory)
+        engagement = {"client": client, "prepared_by": prepared_by, "reviewed_by": reviewed_by}
+        data = report.build(memory, engagement=engagement)
         account.log("report", memory.asset.identity, "Wrote the report over MCP")
         origins = get_verifier().settings.origins
         return {

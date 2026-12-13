@@ -72,12 +72,16 @@ about the past and `retest` has nothing to run.
 - **Safe recall:** remembered text can come from a hostile target. It reaches the agent as
   marked notes, not instructions, and a replayed request can never leave the asset under test.
 - **Secrets:** credentials are removed before anything is sent to Geniffy.
-- **Analyst report:** one asset's memory as a PDF, Markdown or JSON report: a summary by
-  severity and status, then each finding with its CWE (when the category names one), proof of
-  concept as a `curl` command, who last checked it and its full status history, then dead ends,
-  decisions and the limits of what it shows. A content hash identifies each version
-  ([report.py](cli/securityvalley/memory/report.py)). Download it from the dashboard, ask your
-  agent for `report_findings`, or run `securityvalley memory report -t URL -o report.pdf`.
+- **VAPT report:** one asset's memory as a PDF, Markdown or JSON report in the usual VAPT
+  structure: document control, an executive summary, scope and method, a findings index with
+  severity, CVSS, CWE and OWASP class, one card per finding (root cause, impact, steps to
+  reproduce with a `curl` command, fix, how to verify it, status history), a remediation roadmap
+  with a retest tracker, and appendices. Every line comes from the records: a CVSS score only
+  from a recorded vector, computed with the v3.1 formula
+  ([cvss.py](cli/securityvalley/memory/cvss.py)), otherwise the severity's CVSS range. A content
+  hash identifies each version ([report.py](cli/securityvalley/memory/report.py)). Download it
+  from the dashboard, ask your agent for `report_findings`, or run
+  `securityvalley memory report -t URL -o report.pdf --client "Name" --prepared-by "Name"`.
 - **Data:** test data only. The demo shop and its users are invented.
 
 ### Built with Geniffy
@@ -116,9 +120,9 @@ an LLM, so the count is repeatable. Savings in a full agent scan have not been m
 | `scan` | The task for your agent: scope, rules and everything already known about the asset |
 | `recall`, `ask` | The asset's briefing, or an answer from its memory |
 | `retest` | Every remembered proof, for your agent to replay |
-| `record_finding`, `record_dead_end`, `record_retest` | What your agent learned, saved to your memory |
+| `record_finding`, `record_dead_end`, `record_retest` | What your agent learned, saved to your memory; a finding carries its impact, fix and optional CVSS vector |
 | `decide`, `set_finding_status`, `correct`, `forget` | Team decisions, accepted risks, fixes to memory, and erasing an asset |
-| `report_findings` | The analyst report: a summary, and the PDF, Markdown and JSON on the dashboard |
+| `report_findings` | The VAPT report in Markdown; the PDF, Markdown and JSON are on the dashboard |
 
 The API never sends a request to a target: every test request comes from your agent or the CLI.
 It holds the Geniffy key, checks each Clerk token, and only touches the spaces of the signed-in

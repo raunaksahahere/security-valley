@@ -3,7 +3,7 @@
     <description>Create a vulnerability report for a discovered security issue.
 
 Use this tool to document a specific verified security vulnerability.
-Put ALL details in the content field - affected URLs, parameters, proof of concept, remediation steps, CVE references, CVSS scores, technical details, impact assessment, etc.
+Put the technical details in content (affected URLs, parameters, what fails and why, references). Give impact and remediation separately: they become their own sections of the analyst report.
 
 DO NOT USE:
 - For general security observations without specific vulnerabilities
@@ -27,6 +27,15 @@ DO NOT USE:
       </parameter>
       <parameter name="endpoint" type="string" required="false">
         <description>Method and full URL without the payload, such as "GET https://shop.example/search". Always give it for web findings.</description>
+      </parameter>
+      <parameter name="impact" type="string" required="false">
+        <description>What an attacker gains, in plain words, based only on what you observed. Do not claim more than the proof shows.</description>
+      </parameter>
+      <parameter name="remediation" type="string" required="false">
+        <description>The concrete fix for this application, with a short code or configuration example when useful, and how to check it holds.</description>
+      </parameter>
+      <parameter name="cvss_vector" type="string" required="false">
+        <description>CVSS v3.1 base vector, such as CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N. The score is computed from it, so give only metrics you can justify.</description>
       </parameter>
       <parameter name="replay_check" type="dict" required="false">
         <description>One harmless HTTP request that proves the finding, as JSON, so later assessments can re-test it automatically. Keys: method (default GET), path (relative to the target, with the payload URL-encoded), headers, body, expect_status, expect_contains (text that appears ONLY while the vulnerability exists, never text a fixed page would also return), needs_auth (true if it needs a session). Run it once before you report. Never put credentials in it. Example: {"path": "/search?q=%27%20OR%201%3D1--", "expect_contains": "admin@shop.example"}</description>

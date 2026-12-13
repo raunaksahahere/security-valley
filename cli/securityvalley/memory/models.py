@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, model_validator
 
+from . import cvss
 from .redact import SENSITIVE_HEADERS, redact
 
 
@@ -112,6 +113,9 @@ class Finding(_Record):
     title: str
     severity: str
     details: str = ""
+    impact: str = ""
+    remediation: str = ""
+    cvss: str = ""
     endpoint: str = ""
     category: str = ""
     status: FindingStatus = "open"
@@ -121,6 +125,10 @@ class Finding(_Record):
     @model_validator(mode="after")
     def _fill(self) -> Self:
         self.details = self.details[:_MAX_DETAILS]
+        self.impact = self.impact[:_MAX_DETAILS]
+        self.remediation = self.remediation[:_MAX_DETAILS]
+        if self.cvss:
+            self.cvss = cvss.normalise(self.cvss)
         if not self.id:
             # Models word titles differently every run, so prefer what does not change.
             name = self.category or self.title
@@ -149,6 +157,10 @@ class Finding(_Record):
             lines.append(f"Latest evidence: {latest.note}")
         if self.details:
             lines += ["", self.details]
+        if self.impact:
+            lines += ["", f"Impact: {self.impact}"]
+        if self.remediation:
+            lines += ["", f"Fix: {self.remediation}"]
         return "\n".join(lines)
 
 

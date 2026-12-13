@@ -69,9 +69,13 @@ def add_memory_parsers(subparsers: Any) -> None:
     correct.add_argument("id", help="The id that 'memory show' or 'memory ask' printed")
     correct.add_argument("text")
     action("export", "Print everything remembered as JSON")
-    action("report", "Write an assessment report for a security analyst").add_argument(
+    report_cmd = action("report", "Write an assessment report for a security analyst")
+    report_cmd.add_argument(
         "-o", "--output", help="File to write: .pdf, .md or .json. Without it, Markdown is printed."
     )
+    report_cmd.add_argument("--client", help="Who the report is for, shown on its cover")
+    report_cmd.add_argument("--prepared-by", help="Who prepared the report")
+    report_cmd.add_argument("--reviewed-by", help="Who reviewed the report")
     action("forget", "Erase everything remembered about an asset").add_argument(
         "--yes", action="store_true", help="Confirm. This cannot be undone."
     )
@@ -183,8 +187,14 @@ def _correct(console: Console, memory: AssetMemory, memory_id: str, text: str) -
     return 0
 
 
-def _report(console: Console, memory: AssetMemory, output: str | None) -> int:
-    data = report.build(memory)
+def _report(console: Console, memory: AssetMemory, args: argparse.Namespace) -> int:
+    engagement = {
+        "client": args.client or "",
+        "prepared_by": args.prepared_by or "",
+        "reviewed_by": args.reviewed_by or "",
+    }
+    data = report.build(memory, engagement=engagement)
+    output = args.output
     if output is None:
         print(report.to_markdown(data))  # noqa: T201
         return 0
@@ -199,9 +209,7 @@ def _report(console: Console, memory: AssetMemory, output: str | None) -> int:
     else:
         console.print("Give the report a .pdf, .md or .json name.")
         return 1
-    console.print(
-        Text.assemble("Wrote ", (str(path), "bold"), f": {data['summary']['posture']}")
-    )
+    console.print(Text.assemble("Wrote ", (str(path), "bold"), f": {data['summary']['posture']}"))
     return 0
 
 
@@ -236,7 +244,7 @@ def _run(console: Console, memory: AssetMemory, args: argparse.Namespace) -> int
     elif name == "export":
         print(json.dumps(memory.export(), indent=2, ensure_ascii=False))  # noqa: T201
     elif name == "report":
-        return _report(console, memory, args.output)
+        return _report(console, memory, args)
     elif name == "forget":
         if not args.yes:
             console.print(f"This erases everything about {memory.asset.identity}. Pass --yes.")
