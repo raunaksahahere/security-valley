@@ -28,7 +28,7 @@
 | --- | --- |
 | Video (3 minutes) | To be added |
 | Live showcase | To be added |
-| Slides | [docs/slides.pptx](docs/slides.pptx) |
+| Slides | [docs/slides.pdf](docs/slides.pdf) ([PowerPoint](docs/slides.pptx)) |
 | Memory on vs off, Haiku vs Sonnet | raw runs in [docs/results/comparison.jsonl](docs/results/comparison.jsonl) |
 | Problem statement | PS-06 · Open Innovation ([all statements](https://www.buildathon.studio1hq.com/problem-statements)) |
 
@@ -110,7 +110,7 @@ account. The website shows that account's assets, findings and recent activity.
 │   ├── securityvalley/interface/ # commands, the full-screen UI, and --agent:
 │   │                             #   own_agent.py, agent_events.py, agent_bridge.py
 │   └── tests/                    # memory/ and interface/
-├── docs/                         # slides, architecture.png (source in docs/src)
+├── docs/                         # slides, architecture diagram (source in docs/src), agent proof
 ├── demo/shop.py                  # a deliberately vulnerable shop in five releases
 ├── scripts/                      # host a model yourself, and warm its cache
 ├── frontend/                     # Next.js site for Vercel: Clerk sign-in, dashboard, demo
