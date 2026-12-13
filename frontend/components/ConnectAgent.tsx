@@ -3,10 +3,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { MCP_URL } from "@/lib/site";
+import { type AgentId, AgentLogo } from "./icons";
 
 type Client = {
+  id: AgentId;
   name: string;
-  badge: string;
   hint: string;
   add: string[];
   code: string;
@@ -18,51 +19,51 @@ function clients(url: string): Client[] {
   const vscode = JSON.stringify({ name: "security-valley", type: "http", url });
   return [
     {
-      name: "Claude Code", badge: "CC", hint: "One command",
+      id: "claude-code", name: "Claude Code", hint: "One command",
       code: `claude mcp add --transport http security-valley ${url}`,
       add: ["Run this in a terminal, in the project you work on."],
       signIn: ["In Claude Code, type /mcp.", "Choose security-valley, then Authenticate.", "Sign in in the browser and allow access. Claude Code connects by itself."],
     },
     {
-      name: "Claude app", badge: "C", hint: "claude.ai and Desktop",
+      id: "claude-app", name: "Claude app", hint: "claude.ai and Desktop",
       code: url,
       add: ["Open Settings, then Connectors, and choose Add custom connector.", "Name it Security Valley and paste this URL."],
       signIn: ["Choose Connect next to Security Valley.", "Sign in in the window that opens and allow access."],
     },
     {
-      name: "Cursor", badge: "Cu", hint: "One click",
+      id: "cursor", name: "Cursor", hint: "One click",
       code: `// ~/.cursor/mcp.json\n{\n  "mcpServers": {\n    "security-valley": { "url": "${url}" }\n  }\n}`,
       oneClick: { label: "Add to Cursor", href: `cursor://anysphere.cursor-deeplink/mcp/install?name=security-valley&config=${btoa(JSON.stringify({ url }))}` },
       add: ["Press Add to Cursor and confirm in Cursor.", "Or paste this into ~/.cursor/mcp.json."],
       signIn: ["Open Cursor Settings, then MCP.", "Choose Connect next to security-valley.", "Sign in in the browser and allow access."],
     },
     {
-      name: "VS Code", badge: "VS", hint: "One click",
+      id: "vscode", name: "VS Code", hint: "One click",
       code: `code --add-mcp '${vscode}'`,
       oneClick: { label: "Add to VS Code", href: `vscode:mcp/install?${encodeURIComponent(vscode)}` },
       add: ["Press Add to VS Code and choose Install.", "Or run this in a terminal."],
       signIn: ["Start security-valley from the MCP servers list in Copilot Chat.", "Sign in when VS Code asks, then allow access."],
     },
     {
-      name: "Codex", badge: "Cx", hint: "config.toml",
+      id: "codex", name: "Codex", hint: "config.toml",
       code: `# ~/.codex/config.toml\n[mcp_servers.security-valley]\nurl = "${url}"`,
       add: ["Add these lines to ~/.codex/config.toml."],
       signIn: ["Run codex mcp login security-valley.", "Sign in in the browser and allow access."],
     },
     {
-      name: "Windsurf", badge: "W", hint: "mcp_config.json",
+      id: "windsurf", name: "Windsurf", hint: "mcp_config.json",
       code: `// ~/.codeium/windsurf/mcp_config.json\n{\n  "mcpServers": {\n    "security-valley": { "serverUrl": "${url}" }\n  }\n}`,
       add: ["Add this to mcp_config.json, then refresh the MCP list."],
       signIn: ["Sign in in the browser when Windsurf asks, then allow access."],
     },
     {
-      name: "Other agents", badge: "+", hint: "Any MCP client",
+      id: "other", name: "Other agents", hint: "Any MCP client",
       code: url,
       add: ["Add a remote MCP server with this URL. It speaks Streamable HTTP."],
       signIn: ["Sign-in is standard MCP OAuth: your agent opens the browser for you."],
     },
     {
-      name: "Terminal CLI", badge: ">_", hint: "Scans and reports",
+      id: "cli", name: "Terminal CLI", hint: "Scans and reports",
       code: "pip install ./cli   # from a clone of the repository\nsecurityvalley login",
       add: ["Install the CLI from a clone of the repository."],
       signIn: ["securityvalley login opens the browser. Sign in with the same account.", "Then: securityvalley memory report -t URL -o report.pdf"],
@@ -126,7 +127,7 @@ export function ConnectPanel({ url = MCP_URL, onDone }: { url?: string; onDone?:
                   className="agent"
                   onClick={() => { setPicked(i); setStep(1); }}
                 >
-                  <span className="badge" aria-hidden="true">{c.badge}</span>
+                  <span className={`badge badge-${c.id}`} aria-hidden="true"><AgentLogo id={c.id} /></span>
                   <span className="agent-name">{c.name}</span>
                   <span className="agent-hint">{c.hint}</span>
                 </button>

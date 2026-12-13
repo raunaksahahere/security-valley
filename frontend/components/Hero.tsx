@@ -2,7 +2,32 @@
 
 import { useEffect, useState } from "react";
 import HeroSheets from "./HeroSheets";
+import MemoryMap from "./MemoryMap";
 import { Dot, Layers } from "./icons";
+
+/**
+ * Which picture the hero shows:
+ * - "map": the isometric memory map (MemoryMap.tsx), mouse responsive, plain SVG
+ * - "waves": the original wavy WebGL sheets with the floating padlock (HeroSheets.tsx)
+ * Change this one word to switch back.
+ */
+const HERO_VISUAL: "map" | "waves" = "map";
+
+const CORNERS = { tl: "M0 0H1A1 1 0 0 0 0 1Z", tr: "M1 0V1A1 1 0 0 0 0 0Z", br: "M1 0V1H0A1 1 0 0 0 1 0Z" };
+
+/** The hero's cut-outs, each with two concave corners so every edge where it meets the hero is round. */
+function Notch({ at, children }: { at: keyof typeof CORNERS; children?: React.ReactNode }) {
+  return (
+    <div className={`notch notch-${at}`}>
+      {[1, 2].map((n) => (
+        <svg key={n} className={`corner corner-${n}`} viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+          <path d={CORNERS[at]} />
+        </svg>
+      ))}
+      {children}
+    </div>
+  );
+}
 
 export default function Hero() {
   const [moving, setMoving] = useState(true);
@@ -13,8 +38,8 @@ export default function Hero() {
 
   return (
     <section className={`paper hero${moving ? "" : " still"}`}>
-      <div className="notch notch-tl" />
-      <div className="notch notch-tr" />
+      <Notch at="tl" />
+      <Notch at="tr" />
       <div className="hero-grid">
         <div>
           <h1>
@@ -29,19 +54,25 @@ export default function Hero() {
             Security Valley gives your coding agent a long memory for security testing. Connect it as an MCP server, sign in, and it keeps every finding, dead end and team decision for each asset, so the next assessment starts where the last one stopped.
           </p>
         </div>
-        <div className="object" aria-hidden="true">
-          <HeroSheets moving={moving} />
-          <img src="/logo-mark.svg" alt="" width={560} height={470} />
-        </div>
+        {HERO_VISUAL === "map" ? (
+          <div className="object-map" aria-hidden="true">
+            <MemoryMap moving={moving} />
+          </div>
+        ) : (
+          <div className="object" aria-hidden="true">
+            <HeroSheets moving={moving} />
+            <img src="/logo-mark.svg" alt="" width={560} height={470} />
+          </div>
+        )}
       </div>
-      <div className="notch notch-br">
+      <Notch at="br">
         <span id="motion-label">Motion</span>
         <div id="motion" role="group" aria-labelledby="motion-label">
           {[true, false].map((on) => (
             <button key={String(on)} type="button" aria-pressed={moving === on} onClick={() => setMoving(on)}>{on ? "On" : "Off"}</button>
           ))}
         </div>
-      </div>
+      </Notch>
     </section>
   );
 }

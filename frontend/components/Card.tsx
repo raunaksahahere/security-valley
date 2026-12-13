@@ -2,12 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 
-const R = 20; // corner radius
-const W = 68; // size of the cut-out that holds the number
-const H = 60;
 const I = 0.5; // keeps the 1px line inside the card
 
 function outline(w: number, h: number) {
+  // Corner radius and the cut-out that holds the number, smaller on narrow (phone) cards
+  const [R, W, H] = w < 240 ? [10, 40, 34] : [20, 68, 60];
   const corner = (x: number, y: number, sweep = 1) => `A${R} ${R} 0 0 ${sweep} ${x} ${y}`;
   return `M${W + R} ${I}H${w - R}${corner(w - I, R)}V${h - R}${corner(w - R, h - I)}H${R}${corner(I, h - R)}V${H + R}${corner(R, H)}H${W - R}${corner(W, H - R, 0)}V${R}${corner(W + R, I)}Z`;
 }

@@ -4,6 +4,8 @@ const backend = process.env.BACKEND_URL ?? "https://security-valley-showcase.onr
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // Lets `next dev` serve its scripts and live reload through an ngrok tunnel as well as localhost
+  allowedDevOrigins: ["*.ngrok-free.dev", "*.ngrok-free.app", "*.ngrok.app", "*.ngrok.dev"],
   agentRules: false,
   experimental: { agentUpgrade: false },
   // The browser only ever talks to this site. /api is passed on to the showcase API in backend/.
