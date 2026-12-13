@@ -27,12 +27,12 @@ export default function Demo() {
   if (!isLoaded) return <div className="demo"><div className="terminal" aria-busy="true" /></div>;
   if (!isSignedIn) {
     return (
-      <div className="demo signed-out paper">
+      <div className="demo signed-out lime">
         <h3>Sign in to try it</h3>
         <p>The demo keeps what it learns in your own memory, so you can close the tab, come back and see it recalled. It takes an email and a password.</p>
         <div className="actions">
-          <Link className="arrow" href="/sign-in?redirect_url=/%23demo"><Dot />Sign in</Link>
-          <Link className="arrow" href="/sign-up?redirect_url=/%23demo"><Dot />Create an account</Link>
+          <Link className="cap cap-solid" href="/sign-in?redirect_url=/%23demo"><Dot />Sign in</Link>
+          <Link className="cap cap-line" href="/sign-up?redirect_url=/%23demo"><Dot />Create an account</Link>
         </div>
       </div>
     );

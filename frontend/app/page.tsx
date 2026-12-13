@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Card from "@/components/Card";
-import ConnectAgent from "@/components/ConnectAgent";
+import ConnectAgent, { Copy } from "@/components/ConnectAgent";
 import { MCP_URL } from "@/lib/site";
 import Demo from "@/components/Demo";
 import Hero from "@/components/Hero";
@@ -101,7 +101,10 @@ export default function Page() {
               <span>1 Pick your agent</span><span>2 Add the server</span><span>3 Sign in</span><span>4 Start testing</span>
             </p>
           </div>
-          <pre tabIndex={0} aria-label="Install commands"><code>{INSTALL}</code></pre>
+          <div className="install-code">
+            <pre tabIndex={0} aria-label="Install commands"><code>{INSTALL}</code></pre>
+            <Copy text={INSTALL} label="Copy all" />
+          </div>
         </section>
       </main>
 

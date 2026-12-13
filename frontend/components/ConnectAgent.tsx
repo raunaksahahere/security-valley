@@ -74,7 +74,7 @@ function clients(url: string): Client[] {
 const PROMPT = "Use Security Valley to assess https://staging.example.com, which I own. Start with scan, record what you confirm, and finish with report_findings.";
 const STEPS = ["Pick your agent", "Add Security Valley", "Sign in", "Start testing"];
 
-function Copy({ text, label = "Copy" }: { text: string; label?: string }) {
+export function Copy({ text, label = "Copy" }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
