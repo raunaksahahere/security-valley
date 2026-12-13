@@ -50,7 +50,18 @@ def _shared_client() -> Geniffy:
     return Geniffy()
 
 
-def get_client() -> Geniffy:
+# A signed-in CLI sets this to reach Geniffy through the Security Valley API (remote.py).
+_client_override: Any = None
+
+
+def set_client(client: Any) -> None:
+    global _client_override  # noqa: PLW0603
+    _client_override = client
+
+
+def get_client() -> Any:
+    if _client_override is not None:
+        return _client_override
     if not os.getenv("GENIFFY_API_KEY"):
         raise MemoryUnavailableError(
             "GENIFFY_API_KEY is not set. Create a key at https://geniffy.com/app/keys and "
@@ -67,6 +78,9 @@ class AssetMemory:
         # Only the bound client is used for memory. The unbound one would write to the
         # account owner's own memory, where every asset would mix.
         self._mem = self._client.space(asset.space)
+        register = getattr(self._client, "register", None)
+        if register is not None:
+            _guarded(register)(asset, run)
 
     def _labels(self, kind: str) -> dict[str, str]:
         return {"project": self.asset.space, "kind": kind}

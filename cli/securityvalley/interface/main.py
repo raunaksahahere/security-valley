@@ -3,7 +3,7 @@
 Security Valley Agent Interface
 
 CLI entry point supporting:
-- securityvalley login [--provider github|google]
+- securityvalley login
 - securityvalley logout
 - securityvalley whoami
 - securityvalley status
@@ -266,26 +266,19 @@ def parse_arguments() -> argparse.Namespace:
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
     # Login command
-    login_parser = subparsers.add_parser(
+    subparsers.add_parser(
         "login",
-        help="Login to Security Valley (opens browser for OAuth)",
-    )
-    login_parser.add_argument(
-        "--provider",
-        type=str,
-        choices=["github", "google"],
-        default="github",
-        help="OAuth provider to use (default: github)",
+        help="Sign in with your Security Valley account (opens the browser)",
     )
 
     # Logout command
-    subparsers.add_parser("logout", help="Logout from Security Valley")
+    subparsers.add_parser("logout", help="Sign out and delete the tokens on this computer")
 
     # Whoami command
-    subparsers.add_parser("whoami", help="Show current user information")
+    subparsers.add_parser("whoami", help="Show who is signed in")
 
     # Status command
-    subparsers.add_parser("status", help="Show account status and usage")
+    subparsers.add_parser("status", help="Check the sign-in and show your assets")
 
     # Scan command (existing functionality)
     scan_parser = subparsers.add_parser(
@@ -615,7 +608,7 @@ def main() -> None:
     if args.command == "login":
         from securityvalley.auth.commands import cmd_login
 
-        sys.exit(cmd_login(args.provider))
+        sys.exit(cmd_login())
 
     elif args.command == "logout":
         from securityvalley.auth.commands import cmd_logout
@@ -632,11 +625,16 @@ def main() -> None:
 
         sys.exit(cmd_status())
 
-    elif args.command in ("memory", "retest"):
-        sys.exit(run_memory_command(args))
+    elif args.command in ("memory", "retest", "scan"):
+        # Everything else is for signed-in users, and reaches memory through the API.
+        from securityvalley.auth.commands import require_sign_in
 
-    elif args.command == "scan":
-        run_scan(args)
+        if not require_sign_in():
+            sys.exit(1)
+        if args.command == "scan":
+            run_scan(args)
+        else:
+            sys.exit(run_memory_command(args))
 
 
 if __name__ == "__main__":

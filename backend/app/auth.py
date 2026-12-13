@@ -130,3 +130,14 @@ def website_user(authorization: Annotated[str, Header()] = "") -> str:
 
 
 WebsiteUser = Annotated[str, Depends(website_user)]
+
+
+def agent_user(authorization: Annotated[str, Header()] = "") -> str:
+    """For the CLI's calls: the same OAuth access token a coding agent uses for /mcp."""
+    try:
+        return get_verifier().agent_user(bearer(authorization))
+    except InvalidToken as e:
+        raise HTTPException(401, str(e)) from e
+
+
+AgentUser = Annotated[str, Depends(agent_user)]

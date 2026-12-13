@@ -5,6 +5,7 @@ never be reached from anyone else's. Their own account space keeps an index of t
 and a short log of recent actions.
 """
 
+import contextlib
 import hashlib
 import json
 import re
@@ -14,7 +15,7 @@ from typing import Any
 from geniffy import NotFoundError
 from pydantic import BaseModel, Field
 
-from .assets import Asset, asset_from_target
+from .assets import Asset, asset_from_target, space_for
 from .models import now
 from .redact import redact
 from .store import AssetMemory, _guarded, get_client
@@ -66,6 +67,21 @@ class Account:
         self._index(asset)
         return AssetMemory(asset, client=self._client)
 
+    def adopt(self, identity: str, kind: str, space: str, base_url: str | None) -> bool:
+        """Index an asset a signed-in CLI named, if its space really is this person's."""
+        if space != space_for(self.workspace, identity) or space == self._mem_name():
+            return False
+        self._index(Asset(identity, kind, space, base_url))
+        return True
+
+    def can_use(self, space: str) -> bool:
+        """Whether a CLI may touch a space: one of this person's assets, never the account."""
+        return (
+            space.startswith(f"sv_{self.workspace}_")
+            and bool(_SPACE.fullmatch(space))
+            and space != self._mem_name()
+        )
+
     def owned(self, space: str) -> AssetMemory | None:
         """Open an asset by its space, only if it is one of this person's."""
         entry = self._entry(space)
@@ -113,10 +129,11 @@ class Account:
     @_guarded
     def drop(self, space: str) -> None:
         """Erase an asset's memory and take it out of the index."""
-        if self._entry(space) is None:
+        if not self.can_use(space):
             return
         self._client.forget_space(space)
-        self._mem.files.delete(f"{ASSETS}{space}")
+        with contextlib.suppress(NotFoundError):
+            self._mem.files.delete(f"{ASSETS}{space}")
 
     # Activity
 

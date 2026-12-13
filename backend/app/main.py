@@ -22,10 +22,11 @@ from starlette.routing import Route
 
 from securityvalley.memory import Asset, AssetMemory, MemoryUnavailableError
 from securityvalley.memory.account import Account, workspace_for
+from securityvalley.memory.remote import OPERATIONS, serve
 from securityvalley.memory.store import get_client
 
-from .auth import WebsiteUser, get_verifier
-from .mcp_server import SignedIn, new_session_manager, protected_resource
+from .auth import AgentUser, WebsiteUser, get_verifier
+from .mcp_server import DailyCalls, SignedIn, new_session_manager, protected_resource
 from .probes import assess
 
 
@@ -35,6 +36,7 @@ logger = logging.getLogger(__name__)
 SPACE_PREFIX = "sv_showcase_"
 KEEP_SECONDS = 24 * 3600
 MAX_ACTIONS_PER_DAY = 1500
+CLI_CALLS_PER_USER_PER_DAY = 5000
 
 
 class DailyLimit:
@@ -85,6 +87,7 @@ app.add_middleware(
 )
 app.router.routes.append(Route("/mcp", endpoint=SignedIn(), methods=["GET", "POST", "DELETE"]))
 actions_today = DailyLimit(MAX_ACTIONS_PER_DAY)
+cli_calls_today = DailyCalls(CLI_CALLS_PER_USER_PER_DAY)
 
 
 @app.exception_handler(MemoryUnavailableError)
@@ -215,6 +218,73 @@ def _memory(memory: AssetMemory) -> dict[str, Any]:
         ],
         "decisions": [d.model_dump(include={"id", "text", "at"}) for d in memory.decisions()],
     }
+
+
+# The signed-in CLI. It has no Geniffy key, so its memory calls come here (memory/remote.py).
+
+
+class CliAsset(BaseModel):
+    identity: str = Field(min_length=1, max_length=500)
+    kind: Literal["web_application", "repository", "ip_address", "local_code"]
+    space: str = Field(max_length=120)
+    base_url: str | None = None
+    action: str = Field(default="", max_length=120)
+
+
+class CliCall(BaseModel):
+    space: str = Field(max_length=120)
+    operation: str
+    args: dict[str, Any] = Field(default_factory=dict)
+
+
+class CliSpace(BaseModel):
+    space: str = Field(max_length=120)
+
+
+def cli_account(user: AgentUser) -> Account:
+    try:
+        cli_calls_today.take(user)
+    except ValueError as e:
+        raise HTTPException(429, str(e)) from e
+    return Account(user)
+
+
+CliAccount = Annotated[Account, Depends(cli_account)]
+
+
+@app.post("/api/cli/whoami")
+def cli_whoami(account: CliAccount) -> dict[str, Any]:
+    return {"workspace": account.workspace, "assets": len(account.assets())}
+
+
+@app.post("/api/cli/assets")
+def cli_asset(body: CliAsset, account: CliAccount) -> dict[str, bool]:
+    if not account.adopt(body.identity, body.kind, body.space, body.base_url):
+        raise HTTPException(403, "That space does not belong to this account.")
+    if body.action:
+        account.log("cli", body.identity, f"CLI run {body.action}")
+    return {"ok": True}
+
+
+@app.post("/api/cli/memory")
+def cli_memory(body: CliCall, account: CliAccount) -> Any:
+    if body.operation not in OPERATIONS:
+        raise HTTPException(400, "Unknown memory operation.")
+    if not account.can_use(body.space):
+        raise HTTPException(403, "That space does not belong to this account.")
+    try:
+        return serve(get_client().space(body.space), body.operation, body.args)
+    except (KeyError, TypeError, ValueError) as e:
+        raise HTTPException(400, "The memory call was not understood.") from e
+
+
+@app.post("/api/cli/forget")
+def cli_forget(body: CliSpace, account: CliAccount) -> dict[str, bool]:
+    if not account.can_use(body.space):
+        raise HTTPException(403, "That space does not belong to this account.")
+    account.drop(body.space)
+    account.log("forget", body.space, "Erased from the CLI")
+    return {"forgotten": True}
 
 
 # The showcase

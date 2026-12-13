@@ -3,11 +3,17 @@
 import json
 from typing import Any
 
+import pytest
 from conftest import PUBLIC_URL, Signer
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
 from app import mcp_server
+from securityvalley.memory import AssetMemory, Finding
+from securityvalley.memory.account import workspace_for
+from securityvalley.memory.assets import asset_from_target
+from securityvalley.memory.remote import RemoteGeniffy
+from securityvalley.memory.store import MemoryUnavailableError
 
 
 SHOP = "https://shop.example"
@@ -213,3 +219,57 @@ def test_daily_call_limit(client: TestClient, signer: Signer, monkeypatch: Any) 
         },
     )
     assert response.json()["result"]["isError"]
+
+
+def test_signed_in_cli_reaches_only_its_own_memory(client: TestClient, signer: Signer) -> None:
+    def cli(user: str) -> RemoteGeniffy:
+        token = signer.agent(user)["Authorization"].removeprefix("Bearer ")
+        remote = RemoteGeniffy("http://testserver", lambda: token)
+        remote._http = client
+        return remote
+
+    alice = cli("user_a")
+    assert alice.request("whoami", {})["workspace"] == workspace_for("user_a")
+    asset = asset_from_target("web_application", {"target_url": SHOP}, workspace_for("user_a"))
+    memory = AssetMemory(asset, client=alice, run="scan-1")
+    memory.save_finding(Finding(title="Open redirect", severity="low", endpoint="GET /go"))
+    memory.decide("Staging only.")
+    assert [f.title for f in memory.findings()] == ["Open redirect"]
+    assert [d.text for d in memory.decisions()] == ["Staging only."]
+
+    # The website sees what the CLI did
+    account = client.get("/api/account", headers=signer.website("user_a")).json()
+    assert [a["identity"] for a in account["assets"]] == ["shop.example"]
+
+    # Someone else's CLI cannot read or erase it, even knowing the space's name
+    bob = AssetMemory.__new__(AssetMemory)
+    bob.asset, bob.run, bob._client = asset, "", cli("user_b")
+    bob._mem = bob._client.space(asset.space)
+    with pytest.raises(MemoryUnavailableError, match="403"):
+        bob.findings()
+    assert (
+        client.post(
+            "/api/cli/forget", json={"space": asset.space}, headers=signer.agent("user_b")
+        ).status_code
+        == 403
+    )
+    # nor the account space that holds the activity log
+    account_space = f"sv_{workspace_for('user_a')}_account"
+    response = client.post(
+        "/api/cli/memory",
+        json={
+            "space": account_space,
+            "operation": "files.get",
+            "args": {"path": "/activity/log.json"},
+        },
+        headers=signer.agent("user_a"),
+    )
+    assert response.status_code == 403
+
+    memory.forget()
+    assert client.get("/api/account", headers=signer.website("user_a")).json()["assets"] == []
+
+
+def test_cli_calls_need_an_access_token(client: TestClient, signer: Signer) -> None:
+    for headers in ({}, signer.website()):
+        assert client.post("/api/cli/whoami", json={}, headers=headers).status_code == 401

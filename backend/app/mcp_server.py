@@ -31,7 +31,7 @@ from .auth import InvalidToken, bearer, get_verifier
 
 
 CALLS_PER_USER_PER_DAY = 600
-SCOPES = ["openid", "profile", "email"]
+SCOPES = ["openid", "profile", "email", "offline_access"]
 
 _user: contextvars.ContextVar[str] = contextvars.ContextVar("security_valley_user")
 

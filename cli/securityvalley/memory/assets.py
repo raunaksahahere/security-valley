@@ -14,6 +14,15 @@ DEFAULT_WORKSPACE = "local"
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
+# Set once someone signs in, so every asset lands in their own workspace.
+_signed_in_workspace: str | None = None
+
+
+def set_workspace(workspace: str | None) -> None:
+    global _signed_in_workspace  # noqa: PLW0603
+    _signed_in_workspace = workspace
+
+
 @dataclass(frozen=True)
 class Asset:
     identity: str
@@ -73,6 +82,7 @@ def asset_from_target(
     target_type: str, details: dict[str, Any], workspace: str | None = None
 ) -> Asset:
     """Name the asset behind a CLI target. `workspace` keeps teams apart on one Geniffy key."""
+    workspace = workspace or _signed_in_workspace
     workspace = workspace or os.getenv("SECURITYVALLEY_WORKSPACE") or DEFAULT_WORKSPACE
     base_url = None
 
@@ -88,7 +98,15 @@ def asset_from_target(
     else:
         raise ValueError(f"Unknown target type: {target_type}")
 
+    return Asset(
+        identity=identity,
+        kind=target_type,
+        space=space_for(workspace, identity),
+        base_url=base_url,
+    )
+
+
+def space_for(workspace: str, identity: str) -> str:
     # The hash keeps two assets whose slugs collide, or two workspaces, in separate spaces.
     digest = hashlib.sha256(f"{workspace}\0{identity}".encode()).hexdigest()[:12]
-    space = f"sv_{_slug(workspace, 24)}_{_slug(identity, 48)}_{digest}"
-    return Asset(identity=identity, kind=target_type, space=space, base_url=base_url)
+    return f"sv_{_slug(workspace, 24)}_{_slug(identity, 48)}_{digest}"

@@ -1,4 +1,4 @@
-"""Run from backend/: python3 -m venv .venv, .venv/bin/pip install -r requirements.txt "pytest<9", then .venv/bin/python -m pytest tests"""
+"""Run from backend/ with its own venv: .venv/bin/python -m pytest tests (see the README)."""
 
 import sys
 import time

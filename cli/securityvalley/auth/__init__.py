@@ -1,25 +1,15 @@
-"""
-Security Valley Authentication Module
+"""Sign-in for the Security Valley CLI, with the same Clerk account as the website.
 
-Handles user authentication for the Security Valley CLI, including:
-- OAuth login flow via browser
-- Credential storage and retrieval
-- Token refresh
-- User profile management
+`securityvalley login` signs in through the browser with OAuth (PKCE), the way coding agents
+sign in to the MCP server. The CLI then reaches memory only through the Security Valley API.
 """
 
 from securityvalley.auth.credentials import (
     clear_credentials,
-    get_auth_token,
     get_credentials,
     is_authenticated,
     save_credentials,
 )
 
-__all__ = [
-    "is_authenticated",
-    "get_auth_token",
-    "get_credentials",
-    "save_credentials",
-    "clear_credentials",
-]
+
+__all__ = ["clear_credentials", "get_credentials", "is_authenticated", "save_credentials"]

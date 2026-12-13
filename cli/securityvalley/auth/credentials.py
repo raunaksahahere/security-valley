@@ -1,119 +1,57 @@
-"""
-Credential storage and retrieval for Security Valley CLI.
-
-Stores credentials in ~/.securityvalley/credentials.json
-"""
-
-from __future__ import annotations
+"""The signed-in person's tokens, kept in ~/.securityvalley/credentials.json (owner-only)."""
 
 import json
 import os
-from datetime import datetime, timezone
+import time
 from pathlib import Path
 from typing import TypedDict
 
 
 class Credentials(TypedDict, total=False):
-    """Stored credential structure."""
-
+    api_url: str  # the Security Valley API these tokens are for
+    issuer: str  # Clerk, which issued them
+    client_id: str  # this CLI's registration with Clerk
+    resource: str  # what the tokens are for: the API's MCP address
     access_token: str
     refresh_token: str
-    expires_at: int  # Unix timestamp
-    user_id: str
+    expires_at: int  # Unix time
+    workspace: str
     email: str
-    full_name: str | None
-    plan: str  # 'free', 'pro', 'team'
 
 
 def get_credentials_path() -> Path:
-    """Get the path to the credentials file."""
-    securityvalley_dir = Path.home() / ".securityvalley"
-    securityvalley_dir.mkdir(parents=True, exist_ok=True)
-    return securityvalley_dir / "credentials.json"
+    directory = Path(os.getenv("SECURITYVALLEY_HOME") or Path.home() / ".securityvalley")
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return directory / "credentials.json"
 
 
 def get_credentials() -> Credentials | None:
-    """Load credentials from disk."""
-    creds_path = get_credentials_path()
-
-    if not creds_path.exists():
-        return None
-
+    path = get_credentials_path()
     try:
-        with creds_path.open(encoding="utf-8") as f:
-            return json.load(f)
-    except (json.JSONDecodeError, OSError):
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
         return None
+    return data if isinstance(data, dict) else None
 
 
 def save_credentials(credentials: Credentials) -> None:
-    """Save credentials to disk."""
-    creds_path = get_credentials_path()
-
-    # Ensure parent directory exists
-    creds_path.parent.mkdir(parents=True, exist_ok=True)
-
-    # Write credentials with restricted permissions
-    with creds_path.open("w", encoding="utf-8") as f:
+    path = get_credentials_path()
+    # Created owner-only from the start, so the tokens are never readable by others.
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(credentials, f, indent=2)
-
-    # Set file permissions to owner-only (Unix)
     if os.name != "nt":
-        os.chmod(creds_path, 0o600)
+        path.chmod(0o600)
 
 
 def clear_credentials() -> None:
-    """Remove stored credentials."""
-    creds_path = get_credentials_path()
-
-    if creds_path.exists():
-        creds_path.unlink()
+    get_credentials_path().unlink(missing_ok=True)
 
 
 def is_authenticated() -> bool:
-    """Check if user is authenticated with valid credentials."""
-    creds = get_credentials()
-
-    if not creds:
-        return False
-
-    if "access_token" not in creds:
-        return False
-
-    # Check if token has expired
-    expires_at = creds.get("expires_at")
-    if expires_at:
-        now = int(datetime.now(tz=timezone.utc).timestamp())
-        if now >= expires_at:
-            return False
-
-    return True
+    credentials = get_credentials()
+    return bool(credentials and (credentials.get("refresh_token") or not _expired(credentials)))
 
 
-def get_auth_token() -> str | None:
-    """Get the current access token if authenticated."""
-    if not is_authenticated():
-        return None
-
-    creds = get_credentials()
-    return creds.get("access_token") if creds else None
-
-
-def get_user_plan() -> str:
-    """Get the current user's plan."""
-    creds = get_credentials()
-    if creds:
-        return creds.get("plan", "free")
-    return "free"
-
-
-def get_user_email() -> str | None:
-    """Get the current user's email."""
-    creds = get_credentials()
-    return creds.get("email") if creds else None
-
-
-def get_user_id() -> str | None:
-    """Get the current user's ID."""
-    creds = get_credentials()
-    return creds.get("user_id") if creds else None
+def _expired(credentials: Credentials, margin: int = 60) -> bool:
+    return int(credentials.get("expires_at", 0)) <= time.time() + margin
