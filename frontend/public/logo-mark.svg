@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 470">
+  <defs>
+    <linearGradient id="steel" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#a7a9b0"/><stop offset=".45" stop-color="#6b6d74"/><stop offset="1" stop-color="#2f3035"/>
+    </linearGradient>
+    <linearGradient id="steel-arc" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8e9097"/><stop offset="1" stop-color="#36373c"/>
+    </linearGradient>
+    <linearGradient id="ember" x1="1" y1="0" x2="0.1" y2="1">
+      <stop offset="0" stop-color="#ffb21a"/><stop offset=".5" stop-color="#ff7a0a"/><stop offset="1" stop-color="#ff4a00"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#101012" stroke-width="5" stroke-linejoin="round">
+    <path fill="url(#steel-arc)" d="M120 187V167A155 155 0 0 1 430 167V187H373V167A98 98 0 0 0 177 167V187Z"/>
+    <path fill="url(#steel)" d="M10 203H85L186 357 113 203H205L272 335 178 462Z"/>
+    <path fill="url(#ember)" d="M540 203H465L364 357 437 203H345L278 335 372 462Z"/>
+    <path fill="url(#ember)" d="M275 196a22 22 0 0 1 11 41l7 53h-36l7-53a22 22 0 0 1 11-41Z"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2">
+    <path d="M18 208H80M121 208H200"/>
+    <path d="M471 208H532M350 208H430"/>
+  </g>
+</svg>

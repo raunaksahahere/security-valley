@@ -5,7 +5,7 @@ import { Mark } from "./icons";
 export default function AuthShell({ title, lead, children }: { title: string; lead: string; children: React.ReactNode }) {
   return (
     <main className="auth">
-      <Link href="/" className="brand"><Mark />Security Valley</Link>
+      <Link href="/" className="brand"><Mark /><span className="wordmark">Security <b>Valley</b></span></Link>
       <div className="auth-grid">
         <div>
           <h1>{title}</h1>

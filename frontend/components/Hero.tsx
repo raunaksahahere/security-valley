@@ -31,7 +31,7 @@ export default function Hero() {
         </div>
         <div className="object" aria-hidden="true">
           <HeroSheets moving={moving} />
-          <img src="/logo-3d.svg" alt="" width={420} height={438} />
+          <img src="/logo-mark.svg" alt="" width={560} height={470} />
         </div>
       </div>
       <div className="notch notch-br">

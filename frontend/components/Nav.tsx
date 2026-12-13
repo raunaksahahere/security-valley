@@ -52,7 +52,7 @@ export default function Nav() {
   return (
     <header className={`bar${scrolled || !home ? " scrolled" : ""}${open ? " open" : ""}`}>
       <div className="bar-row">
-        <Link href="/" className="brand"><Mark />Security Valley</Link>
+        <Link href="/" className="brand"><Mark /><span className="wordmark">Security <b>Valley</b></span></Link>
         <nav id="links" aria-label="Page">
           {LINKS.map(({ id, label }) => (
             <a key={id} href={`${home ? "" : "/"}#${id}`} aria-current={home && active === id ? "location" : undefined} onClick={() => setOpen(false)}>{label}</a>
