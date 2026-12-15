@@ -26,7 +26,7 @@ from rich.text import Text
 
 from securityvalley.interface.agent_bridge import shows_in_ui
 from securityvalley.interface.cli import run_cli
-from securityvalley.interface.own_agent import scan_with_own_agent
+from securityvalley.interface.own_agent import NETWORK_ENV, scan_with_own_agent
 from securityvalley.interface.tui import run_tui
 from securityvalley.interface.utils import (
     assign_workspace_subdirs,
@@ -341,6 +341,13 @@ Examples:
         "{prompt} in it. Needs no LLM key and no Docker. Default: SECURITYVALLEY_AGENT.",
     )
 
+    scan_parser.add_argument(
+        "--agent-network",
+        action="store_true",
+        help="Let a Codex agent use the network, which it needs to reach a URL target. It runs "
+        "on this computer, so it can then also reach any other host. Off by default.",
+    )
+
     add_memory_parsers(subparsers)
 
     # For backward compatibility, also allow the old syntax without subcommand
@@ -555,6 +562,15 @@ def run_scan(args: argparse.Namespace) -> None:
     open_scan_memory(args)
 
     agent = getattr(args, "agent", None)
+    if getattr(args, "agent_network", False):
+        os.environ[NETWORK_ENV] = "1"
+    elif agent == "codex" and any(
+        t["type"] in ("web_application", "ip_address") for t in args.targets_info
+    ):
+        Console().print(
+            "[yellow]Codex runs without network, so it cannot reach a URL or IP target. "
+            "Add --agent-network to allow it (it can then reach any host).[/]"
+        )
     if not agent:
         check_docker_installed()
         pull_docker_image()

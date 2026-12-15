@@ -20,7 +20,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from .own_agent import PROMPT, RESULTS, AgentError
+from .own_agent import PROMPT, RESULTS, AgentError, codex_sandbox
 
 
 Event = dict[str, Any]
@@ -81,8 +81,7 @@ def _command(
         command += ["--add-dir", *sources] if sources else []
     elif agent == "codex":
         command = ["codex", "exec", *(["resume"] if resume else [])]
-        command += ["--json", "--skip-git-repo-check", "-c", 'sandbox_mode="workspace-write"']
-        command += ["-c", "sandbox_workspace_write.network_access=true"]
+        command += ["--json", "--skip-git-repo-check", *codex_sandbox()]
         command += ["-m", model] if model else []
         command += [*([resume] if resume else []), prompt]
     else:

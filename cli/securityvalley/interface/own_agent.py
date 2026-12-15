@@ -32,7 +32,25 @@ from securityvalley.memory.replay import SAFE_METHODS, RetestResult, proof_holds
 RESULTS = "results.jsonl"
 PROMPT = "Read task.md in the current directory and carry out the security assessment in it."
 _PRIVATE = ("GENIFFY_API_KEY", "LLM_API_KEY", "PERPLEXITY_API_KEY")
-_CODEX_SANDBOX = ["-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true"]
+NETWORK_ENV = "SECURITYVALLEY_AGENT_NETWORK"
+
+
+def agent_network() -> bool:
+    """Whether the person let a host-side agent use the network (--agent-network)."""
+    return os.getenv(NETWORK_ENV) == "1"
+
+
+def codex_sandbox() -> list[str]:
+    """Codex writes only to the run directory. The network stays off unless the person opts in,
+    because a hostile target could otherwise get it to send local files anywhere."""
+    network = "true" if agent_network() else "false"
+    return [
+        "-c",
+        'sandbox_mode="workspace-write"',
+        "-c",
+        f"sandbox_workspace_write.network_access={network}",
+    ]
+
 
 _TASK = """\
 # Security assessment
@@ -141,7 +159,7 @@ def agent_command(agent: str, sources: list[str], *, non_interactive: bool) -> l
             command += ["--add-dir", *sources]
     elif agent == "codex":
         head = ["codex", "exec", "--skip-git-repo-check"] if non_interactive else ["codex"]
-        command = [*head, *_CODEX_SANDBOX, PROMPT]
+        command = [*head, *codex_sandbox(), PROMPT]
     elif "{prompt}" in agent:
         command = [word.replace("{prompt}", PROMPT) for word in shlex.split(agent)]
     else:

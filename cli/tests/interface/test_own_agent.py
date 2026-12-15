@@ -142,3 +142,24 @@ def test_a_follow_up_saves_only_what_is_new(
     second = collect(results, session, first.lines)
     assert [f.title for f in second.findings] == ["IDOR"]
     assert collect(results, session, second.lines).findings == []
+
+
+def test_codex_network_is_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    from securityvalley.interface import agent_events
+    from securityvalley.interface.own_agent import NETWORK_ENV
+
+    monkeypatch.setattr("shutil.which", lambda name: f"/bin/{name}")
+    monkeypatch.delenv(NETWORK_ENV, raising=False)
+    for command in (
+        agent_command("codex", [], non_interactive=True),
+        agent_events.stream_command("codex"),
+    ):
+        assert "sandbox_workspace_write.network_access=false" in command
+        assert 'sandbox_mode="workspace-write"' in command
+
+    monkeypatch.setenv(NETWORK_ENV, "1")
+    for command in (
+        agent_command("codex", [], non_interactive=False),
+        agent_events.stream_command("codex"),
+    ):
+        assert "sandbox_workspace_write.network_access=true" in command
