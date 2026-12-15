@@ -231,35 +231,11 @@ input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"]), 
 .waiting h2 { transform: translateX(-60px); opacity: 0; }
 .waiting::after { transform: scaleX(0); }
 
-/* Demo */
-.demo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); margin-top: 48px; }
-.terminal { display: flex; flex-direction: column; min-height: 520px; min-width: 0; background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 16px; border-bottom: 1px solid var(--line); }
-.controls button, #decide button { font: inherit; font-size: 16px; min-height: 44px; padding: 0 18px; border-radius: 99px; cursor: var(--hand); transition: background .3s, color .3s, border-color .3s; }
-.controls button { background: none; color: #fff; border: 1px solid #8a8a8d; }
-.controls button:hover:enabled, .controls button:focus-visible { border-color: var(--lime); color: var(--lime-ink); }
+/* Shared states */
 button:disabled { opacity: .55; cursor: wait; }
-.controls label { display: flex; gap: 10px; align-items: center; min-height: 44px; padding-inline: 4px; color: #fff; font-size: 16px; cursor: var(--hand); }
-.controls input { width: 18px; height: 18px; margin: 0; accent-color: var(--lime); }
-#output { flex: 1 1 400px; height: 400px; overflow: auto; padding: 20px; font: 14px/1.65 var(--mono); scrollbar-color: var(--line) var(--raised); }
-#output:focus-visible { outline-offset: -4px; border-radius: var(--radius); }
-#output p { margin: 0 0 6px; overflow-wrap: anywhere; }
-#output .command { color: #fff; font-weight: 700; margin-top: 20px; }
-#output p:first-child { margin-top: 0; }
-#output .memory { color: var(--lime); } .bad { color: #ffa565; } .good { color: #a8d5ba; } .skip, .info { color: var(--muted); }
+.bad { color: #ffa565; } .good { color: #a8d5ba; } .skip, .info { color: var(--muted); }
 aside { padding: 24px; min-width: 0; }
 aside h3 { color: var(--muted); }
-.counts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 8px 0 28px; }
-.counts p { margin: 0; font-size: 16px; }
-.counts strong { display: block; font-size: 64px; font-weight: 400; line-height: 1.1; letter-spacing: -.04em; color: var(--strong); font-variant-numeric: tabular-nums; }
-#memory { list-style: none; margin: 10px 0 24px; padding: 0; font-size: 16px; line-height: 1.45; color: var(--strong); }
-#memory li { padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-#decide { display: grid; gap: 10px; margin-bottom: 12px; }
-#decide label { color: var(--strong); font-size: 16px; }
-#decision { font: inherit; width: 100%; min-width: 0; padding: 11px 16px; color: var(--strong); background: #fdfaf5; border: 1px solid #8d857a; border-radius: 16px; }
-#decision::placeholder { color: #6b6762; opacity: 1; }
-#decide button { background: var(--shell); border: 1px solid var(--shell); color: #fff; }
-#decide button:hover:enabled { color: var(--lime-ink); }
 .plain { font: inherit; font-size: 16px; min-height: 44px; padding: 0; background: none; border: 0; color: #a33b08; text-decoration: underline; text-underline-offset: 4px; cursor: var(--hand); text-align: left; }
 .plain:hover:enabled { color: var(--strong); }
 .note { max-width: 66ch; margin: 28px 0 0; color: var(--muted); font-size: 16px; }
@@ -842,3 +818,39 @@ button.frow:hover, .expanded > .frow { background: #232326; }
 .hist { min-width: 900px; }
 .hist .acts .mini { min-width: 52px; }
 @media (min-width: 1000px) { .rep-history { grid-column: 1 / -1; } }
+/* The release story on the home page, drawn as branches */
+.story { position: relative; margin-top: 48px; padding: clamp(12px, 3vw, 32px); }
+.story svg { display: block; width: 100%; height: auto; font-family: inherit; }
+.story .step { opacity: 0; transition: opacity .33s var(--ease), r .27s var(--ease), fill .27s; }
+.story .step.on { opacity: 1; }
+.story :is(.memory, .link, .try) { fill: none; transition: stroke-dashoffset .47s var(--ease); }
+.story .branch { stroke: var(--strong); stroke-width: 4; stroke-linecap: round; }
+.story .memory { stroke: #e2650f; stroke-width: 4; stroke-linecap: round; }
+.story .link { stroke: #e2650f; stroke-width: 3; stroke-dasharray: 1; }
+.story .try { stroke: #8d857a; stroke-width: 2; }
+.story .node { fill: #f8f4ee; stroke: var(--strong); stroke-width: 4; }
+.story .end { fill: #b8afa2; }
+.story .end.bug { fill: #d33a1a; }
+.story .end.fixed { fill: #2f8f5b; }
+.story .end.back { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { r: 15px; } }
+.story .lane { font-size: 20px; font-weight: 700; fill: var(--muted); }
+.story-mark path { fill: none; stroke: var(--strong); }
+.story-mark path:nth-child(3) { fill: #ff7a0a; } /* the right-hand V, in brand orange */
+.story .brand { font-size: 24px; fill: var(--strong); letter-spacing: -.01em; }
+.story .brand tspan { fill: #e2650f; }
+.story .lane-sub { font-size: 17px; fill: var(--muted); }
+.story .release { font-size: 19px; fill: var(--strong); text-anchor: middle; }
+.story .tag { font-size: 18px; font-weight: 700; fill: #d33a1a; text-anchor: middle; }
+.story .tag.good { fill: #2f8f5b; }
+.story .count { font-size: 34px; letter-spacing: -.02em; fill: var(--strong); text-anchor: middle; }
+.story .caption { font-size: 19px; fill: var(--muted); text-anchor: middle; }
+.story-play { position: absolute; top: 16px; right: 16px; font: inherit; font-size: 15px; min-height: 40px; padding: 0 16px; border-radius: 99px; background: none; color: var(--strong); border: 1px solid #8d857a; cursor: var(--hand); }
+@media (prefers-reduced-motion: reduce) { .story * { transition: none; animation: none; } }
+/* On a phone the story runs down the screen, with bigger type and captions beside each release */
+.story.tall :is(.release, .count, .caption, .tag) { text-anchor: start; }
+.story.tall :is(.release, .caption) { font-size: 26px; }
+.story.tall .count { font-size: 44px; }
+.story.tall .tag { font-size: 24px; }
+.story.tall :is(.lane, .lane-sub) { font-size: 24px; }
+.story.tall .brand { font-size: 28px; }

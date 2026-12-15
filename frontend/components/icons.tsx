@@ -1,9 +1,11 @@
 import { useId } from "react";
 
 /** The Security Valley mark: a padlock whose body is two V's, graphite and ember, around a keyhole. Flat colours, no gradients. */
-export function Mark({ className = "mark" }: { className?: string }) {
+type Box = { x?: number; y?: number; width?: number; height?: number };
+
+export function Mark({ className = "mark", ...box }: { className?: string } & Box) {
   return (
-    <svg className={className} viewBox="0 0 560 470" aria-hidden="true">
+    <svg className={className} viewBox="0 0 560 470" aria-hidden="true" {...box}>
       <g stroke="#101012" strokeWidth="10" strokeLinejoin="round">
         <path fill="#55575e" d="M120 187V167A155 155 0 0 1 430 167V187H373V167A98 98 0 0 0 177 167V187Z" />
         <path fill="#6b6d74" d="M10 203H85L186 357 113 203H205L272 335 178 462Z" />

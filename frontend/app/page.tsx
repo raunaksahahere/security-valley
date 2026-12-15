@@ -2,10 +2,10 @@ import Link from "next/link";
 import Card from "@/components/Card";
 import ConnectAgent, { Copy } from "@/components/ConnectAgent";
 import { MCP_URL } from "@/lib/site";
-import Demo from "@/components/Demo";
 import Hero from "@/components/Hero";
 import { Mark } from "@/components/icons";
 import Nav from "@/components/Nav";
+import Replay from "@/components/Replay";
 import SectionHead from "@/components/SectionHead";
 
 const TOOLS = [
@@ -49,11 +49,11 @@ export default function Page() {
         <Hero />
 
         <section id="demo" className="wrap">
-          <SectionHead title="Ship three releases of a shop">
-            <p>Release 1 has a search injection. Release 2 fixes it. Release 3 brings it back. Assess each one, close this tab in between if you like, and see what is recalled.</p>
+          <SectionHead title="Ship four releases of a shop">
+            <p>Release 1 has two bugs. Release 2 fixes one. Release 3 brings it back. Release 4 fixes both. The first run tries everything. Every run after starts from what Security Valley remembers.</p>
           </SectionHead>
-          <Demo />
-          <p className="note">This page runs Security Valley&apos;s own memory code against a real, deliberately vulnerable shop. Only the choice of what to try is scripted here. With the MCP server or the CLI, an AI agent makes it. What you do here is kept apart from everyone else&apos;s, and you can erase it. Please do not enter personal data.</p>
+          <Replay />
+          <p className="note">Releases 1 to 3 are drawn from a real run: Security Valley&apos;s own memory code checked a deliberately vulnerable shop. The first check took 15 tries. Every check after it took 2, and still caught the bug coming back. Release 4 shows where a team wants to end up.</p>
         </section>
 
         <section id="changes" className="paper panel">
