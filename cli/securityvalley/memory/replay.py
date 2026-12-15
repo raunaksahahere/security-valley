@@ -30,8 +30,40 @@ def _in_scope(url: httpx.URL, base_url: str) -> bool:
     return (url.scheme, url.host, url.port) == (base.scheme, base.host, base.port)
 
 
+def _route_is_gone(check: ReplayCheck, seen: str, *, asset_live: bool) -> tuple[Outcome, str]:
+    """What a missing page means: a fix only when being there was the bug.
+
+    The asset has to be serving as well, or an outage would read as a clean bill of health
+    for every finding whose route had been removed.
+    """
+    if not check.gone_means_fixed:
+        return "inconclusive", f"{seen}, which does not show whether it was fixed."
+    if not asset_live:
+        return "inconclusive", f"{seen}, but the asset did not answer, so it proves nothing."
+    return "not_reproduced", f"{seen}: the route was removed and the asset is serving."
+
+
+def asset_answers(base_url: str, client: httpx.Client) -> bool:
+    """Whether the asset is up, before a missing page is read as a fix.
+
+    Only an answer that shows an application is serving counts. A 404 or a 5xx at the root
+    is what a misdeployed site and a dead CDN both look like, and reading those as "every
+    removed route was fixed" would turn an outage into a clean report.
+    """
+    try:
+        response = client.request("GET", base_url, follow_redirects=False)
+    except (httpx.HTTPError, LookupError):
+        return False
+    return response.status_code < 400 or response.status_code in (401, 403)
+
+
 def run_check(
-    check: ReplayCheck, base_url: str, client: httpx.Client, headers: dict[str, str]
+    check: ReplayCheck,
+    base_url: str,
+    client: httpx.Client,
+    headers: dict[str, str],
+    *,
+    asset_live: bool = False,
 ) -> tuple[Outcome, str]:
     url = httpx.URL(base_url).join(check.path)
     # A check comes from memory, so it is data: it may never reach past the asset under test.
@@ -53,17 +85,24 @@ def run_check(
                     break
             status = response.status_code
             text = body.decode(response.encoding or "utf-8", errors="replace")
+            # httpx joins repeated headers with ", ", so two values never equal the one we
+            # expect. That is right: a browser refuses a duplicated allow-origin too.
+            answered = {name.lower(): value for name, value in response.headers.items()}
     except (httpx.HTTPError, LookupError) as e:
         return "inconclusive", f"The asset did not answer: {type(e).__name__}."
 
     seen = f"{check.method} {urlsplit(check.path).path} answered {status}"
     status_matches = check.expect_status is None or status == check.expect_status
     body_matches = not check.expect_contains or check.expect_contains in text
-    if status_matches and body_matches:
+    # Every expectation that was saved has to hold, not whichever one is easiest.
+    headers_match = all(answered.get(name) == value for name, value in check.expect_headers.items())
+    if status_matches and body_matches and headers_match:
         return "vulnerable", f"{seen} and the original proof still matches."
-    # A missing page, throttling or a crash says nothing about whether the bug was fixed.
-    if status in (404, 429) or status >= 500:
+    # Throttling and a crash never say anything about whether the bug was fixed.
+    if status == 429 or status >= 500:
         return "inconclusive", f"{seen}, which does not show whether it was fixed."
+    if status in (404, 410):
+        return _route_is_gone(check, seen, asset_live=asset_live)
     return "not_reproduced", f"{seen} and the original proof no longer matches."
 
 
@@ -89,6 +128,10 @@ def retest(
     http = client or httpx.Client(timeout=15.0)
     results = []
     try:
+        # Asked once per run, and only when a saved proof would read a missing page as a fix.
+        live = any(
+            finding.check and finding.check.gone_means_fixed for finding in memory.findings()
+        ) and asset_answers(base_url, http)
         for finding in memory.findings():
             before = finding.status
             if before in ("accepted_risk", "false_positive"):
@@ -103,7 +146,9 @@ def retest(
                 outcome = "skipped"
                 evidence = f"{finding.check.method} may change data. Pass --allow-writes to run it."
             else:
-                outcome, evidence = run_check(finding.check, base_url, http, headers)
+                outcome, evidence = run_check(
+                    finding.check, base_url, http, headers, asset_live=live
+                )
 
             after = before
             if outcome in ("vulnerable", "not_reproduced"):

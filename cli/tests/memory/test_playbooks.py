@@ -1,6 +1,8 @@
 """The playbook library: fixed in the repository, and safe to hand to an agent."""
 
+import json
 import re
+from urllib.parse import unquote
 
 import pytest
 
@@ -69,13 +71,18 @@ def test_an_endpoint_off_the_asset_is_refused() -> None:
             playbooks.as_steps(playbooks.get("idor"), endpoint)
 
 
-def test_a_parameter_the_agent_chose_reaches_the_payload_and_the_oracle() -> None:
+def test_a_parameter_the_agent_chose_reaches_the_request() -> None:
     steps = playbooks.as_steps(playbooks.get("sql-injection"), "/search?q=", {"marker": "zq7v"})
-    union = [step for step in steps if step["kind"] == "proof"]
-    assert union
-    for step in union:
-        assert "zq7v" in step["request"]["path"]
-        assert step["request"]["expect_contains"] == "zq7v"
+    assert "zq7v" in steps[0]["request"]["path"]
+    assert steps[0]["request"]["expect_status"] == 200
+
+
+def test_the_injection_proof_is_something_only_a_database_could_write() -> None:
+    """Arithmetic and joined pieces cannot come from a page echoing the request back."""
+    steps = playbooks.as_steps(playbooks.get("sql-injection"), "/search?q=", {"marker": "zq7v"})
+    proofs = {step["request"]["expect_contains"] for step in steps if step["kind"] == "proof"}
+    assert proofs == {"1338337", "svprobe"}
+    assert all("1338337" not in step["request"]["path"] for step in steps)
 
 
 def test_a_parameter_that_was_left_out_falls_back_to_its_default() -> None:
@@ -156,3 +163,48 @@ def test_an_endpoint_a_url_parser_would_read_as_another_host_is_refused() -> Non
 def test_an_endpoint_long_enough_to_flood_the_log_is_refused() -> None:
     with pytest.raises(ValueError, match="at most"):
         playbooks.as_steps(playbooks.get("idor"), "/" + "a" * playbooks.MOST_ENDPOINT)
+
+
+def test_no_proof_can_be_matched_by_an_echo_of_its_own_request() -> None:
+    """The worst false positive: a sound page that quotes your payload back at you.
+
+    A search page saying "no results for <payload>" would match any oracle carried in the
+    payload, so a proof must be something only the asset itself could have written.
+    """
+    for book in playbooks.PLAYBOOKS:
+        for given in (None, {param.name: "zq7v" for param in book.params if param.marker}):
+            for step in playbooks.as_steps(book, "/x", given or None):
+                if step["kind"] != "proof":
+                    continue
+                request = step["request"]
+                echoed = unquote(unquote(request["path"])) + (request.get("body") or "")
+                proof = request.get("expect_contains")
+                assert not proof or proof not in echoed, f"{book.name} step {step['step']}"
+
+
+def test_a_parameter_is_held_to_the_same_rule_as_the_endpoint() -> None:
+    """The values are the agent's too, and they land in the path."""
+    for value in ("\\evil.example", "x\t/evil", "1#fragment", "a b"):
+        with pytest.raises(ValueError, match="endpoint must"):
+            playbooks.as_steps(playbooks.get("idor"), "/orders/", {"id_mine": value})
+
+
+def test_an_oracle_the_agent_supplies_is_refused_when_it_would_be_redacted() -> None:
+    """Saved, it would become [redacted] and the finding would read fixed for ever."""
+    with pytest.raises(ValueError, match="redacted"):
+        playbooks.as_steps(playbooks.get("idor"), "/orders/", {"text_mine": "session=abc123def"})
+    playbooks.as_steps(playbooks.get("idor"), "/orders/", {"text_mine": "asha@shop.test"})
+
+
+def test_the_encoded_traversal_step_really_is_encoded_twice() -> None:
+    """Encoded once it must still hide the dots, or a filter on '..' catches it."""
+    steps = playbooks.as_steps(playbooks.get("path-traversal"), "/f?n=")
+    path = steps[2]["request"]["path"]
+    assert ".." not in unquote(path)
+    assert unquote(unquote(path)) == "/f?n=../config/shop.env"
+
+
+def test_a_value_holding_a_quote_cannot_reshape_a_json_body() -> None:
+    steps = playbooks.as_steps(playbooks.get("nosql-injection"), "/login", {"account": 'a"x'})
+    body = steps[0]["request"]["body"]
+    assert json.loads(body)["email"] == 'a"x'

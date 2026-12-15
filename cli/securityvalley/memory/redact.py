@@ -9,8 +9,25 @@ import re
 
 REDACTED = "[redacted]"
 
+# Anything that can carry a credential. A name missing from this list is a name whose value
+# would be saved to a proof and kept, so err on the side of adding one.
 SENSITIVE_HEADERS = frozenset(
-    {"authorization", "cookie", "proxy-authorization", "set-cookie", "x-api-key", "x-auth-token"}
+    {
+        "authorization",
+        "proxy-authorization",
+        "cookie",
+        "set-cookie",
+        "api-key",
+        "apikey",
+        "x-api-key",
+        "x-apikey",
+        "x-auth-token",
+        "x-access-token",
+        "x-session-token",
+        "x-csrf-token",
+        "x-xsrf-token",
+        "x-amz-security-token",
+    }
 )
 
 _PATTERNS: list[tuple[re.Pattern[str], str]] = [

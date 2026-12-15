@@ -109,9 +109,11 @@ def test_the_agent_can_supply_the_assets_own_values(client: TestClient, signer: 
         values={"marker": "zq7v"},
     )
     assert handed["used"] == {"marker": "zq7v"}
+    assert "zq7v" in handed["steps"][0]["request"]["path"]
     attacks = [step for step in handed["steps"] if step["kind"] == "proof"]
     assert attacks
-    assert all(step["request"]["expect_contains"] == "zq7v" for step in attacks)
+    # The proof is what the database writes, never the word we sent it.
+    assert all(step["request"]["expect_contains"] != "zq7v" for step in attacks)
 
 
 def test_a_parameter_the_playbook_does_not_take_is_refused(

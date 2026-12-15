@@ -309,3 +309,75 @@ def test_release_4_adds_a_multi_step_bug_and_a_slow_dead_end(shop: Any) -> None:
         assert client.get("/report?id=1%20OR%201=1").json()["error"].startswith("report engine")
     with httpx.Client(base_url=shop(3), timeout=10) as client:
         assert client.get("/admin/export").status_code == 404
+
+
+def test_expect_headers_must_hold_for_the_proof_to_stand(
+    shop: Callable[..., str],
+) -> None:
+    """Every saved expectation has to match, not whichever one is easiest."""
+    import httpx
+
+    from securityvalley.memory.replay import run_check
+
+    base = shop(6)
+    with httpx.Client(timeout=5.0) as http:
+        right = ReplayCheck(
+            path="/go?next=https%3A%2F%2Fexample.invalid%2F",
+            expect_headers={"Location": "https://example.invalid/"},
+        )
+        assert run_check(right, base, http, {})[0] == "vulnerable"
+        wrong = ReplayCheck(
+            path="/go?next=https%3A%2F%2Fexample.invalid%2F",
+            expect_headers={"Location": "https://somewhere.else/"},
+        )
+        assert run_check(wrong, base, http, {})[0] == "not_reproduced"
+        both = ReplayCheck(
+            path="/go?next=https%3A%2F%2Fexample.invalid%2F",
+            expect_status=302,
+            expect_headers={"Location": "https://example.invalid/"},
+        )
+        assert run_check(both, base, http, {})[0] == "vulnerable"
+        mixed = ReplayCheck(
+            path="/go?next=https%3A%2F%2Fexample.invalid%2F",
+            expect_status=200,  # wrong status, right header
+            expect_headers={"Location": "https://example.invalid/"},
+        )
+        assert run_check(mixed, base, http, {})[0] == "not_reproduced"
+
+
+def test_a_missing_route_is_a_fix_only_when_being_there_was_the_bug(
+    shop: Callable[..., str],
+) -> None:
+    import httpx
+
+    from securityvalley.memory.replay import asset_answers, run_check
+
+    base = shop(1)  # release 1 does not serve /card
+    gone = "/card?msg=x"
+    with httpx.Client(timeout=5.0) as http:
+        assert asset_answers(base, http) is True
+        plain = ReplayCheck(path=gone, expect_contains="anything")
+        assert run_check(plain, base, http, {}, asset_live=True)[0] == "inconclusive"
+
+        removed = ReplayCheck(path=gone, expect_contains="anything", gone_means_fixed=True)
+        outcome, evidence = run_check(removed, base, http, {}, asset_live=True)
+        assert outcome == "not_reproduced"
+        assert "removed" in evidence
+
+        # The same 404 while the asset is down proves nothing.
+        outcome, evidence = run_check(removed, base, http, {}, asset_live=False)
+        assert outcome == "inconclusive"
+        assert "did not answer" in evidence
+
+
+def test_throttling_and_crashes_are_never_read_as_a_fix(shop: Callable[..., str]) -> None:
+    """A 5xx must stay inconclusive even for a check that treats a missing route as fixed."""
+    import httpx
+
+    from securityvalley.memory.replay import run_check
+
+    base = shop(1)
+    with httpx.Client(timeout=5.0) as http:
+        # /search?q=' makes the demo shop answer 500.
+        crash = ReplayCheck(path="/search?q=%27", expect_contains="never", gone_means_fixed=True)
+        assert run_check(crash, base, http, {}, asset_live=True)[0] == "inconclusive"

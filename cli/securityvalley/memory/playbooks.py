@@ -16,6 +16,7 @@ Each step becomes a ReplayCheck, the same shape the retest tool hands out, so a 
 that confirms something can be saved as a finding's proof without being rewritten.
 """
 
+import json
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
@@ -173,8 +174,8 @@ PLAYBOOKS: tuple[Playbook, ...] = (
                 proof="{outside_text}",
             ),
             Step(
-                "Try it encoded, in case only the literal dots are filtered.",
-                "%252E%252E%252F{outside_file}",
+                "Try the same name encoded, in case only the literal dots are filtered.",
+                "{outside_file_2x}",
                 "Decoding happens after the check, so the filter can be stepped around.",
                 proof="{outside_text}",
             ),
@@ -232,8 +233,9 @@ PLAYBOOKS: tuple[Playbook, ...] = (
         params=(
             Param(
                 "marker",
-                "A short word of your own, letters and digits. The query is asked to select it "
-                "as a constant, which proves injection without reading any real data.",
+                "A short word of your own, letters and digits, for the baseline search only. "
+                "The proof steps ask the database for arithmetic instead, so that what proves "
+                "the bug is something only the database could have written.",
                 default="svprobe",
                 marker=True,
             ),
@@ -247,26 +249,32 @@ PLAYBOOKS: tuple[Playbook, ...] = (
                 baseline=True,
             ),
             Step(
-                "Ask the query to select your own word, with one column.",
-                "%27%20UNION%20SELECT%20%27{marker}%27--%20",
-                "The query returned a constant you chose: the value is part of the statement.",
-                proof="{marker}",
+                "Ask the query for arithmetic, with one column.",
+                "%27%20UNION%20SELECT%201337*1001--%20",
+                "The database did the arithmetic: the value is part of the statement.",
+                proof="1338337",
             ),
             Step(
                 "The same with two columns, since the count has to match.",
-                "%27%20UNION%20SELECT%20%27{marker}%27%2CNULL--%20",
-                "The query returned a constant you chose: the value is part of the statement.",
-                proof="{marker}",
+                "%27%20UNION%20SELECT%201337*1001%2CNULL--%20",
+                "The database did the arithmetic: the value is part of the statement.",
+                proof="1338337",
             ),
             Step(
                 "And with three columns.",
-                "%27%20UNION%20SELECT%20%27{marker}%27%2CNULL%2CNULL--%20",
-                "The query returned a constant you chose: the value is part of the statement.",
-                proof="{marker}",
+                "%27%20UNION%20SELECT%201337*1001%2CNULL%2CNULL--%20",
+                "The database did the arithmetic: the value is part of the statement.",
+                proof="1338337",
+            ),
+            Step(
+                "Join two pieces, for a column the database will only give as text.",
+                "%27%20UNION%20SELECT%20%27sv%27%7C%7C%27probe%27%2CNULL--%20",
+                "The database joined the pieces, which an echo of your request cannot do.",
+                proof="svprobe",
             ),
         ),
         stop_rules=(
-            "Selecting your own word is the proof. Never read a real table to show impact.",
+            "Arithmetic the database did is the proof. Never read a real table to show impact.",
             "No stacked statements, no writes, and no time-based payloads.",
             "A broken quote often answers 500, which proves nothing on its own and is not "
             "worth saving as a check. Note the error in the report and let a UNION step prove it.",
@@ -356,7 +364,7 @@ PLAYBOOKS: tuple[Playbook, ...] = (
                 proof="{refused_text}",
                 method="POST",
                 baseline=True,
-                body='{"email": "{account}", "password": "wrong-on-purpose"}',
+                body='{"email": "{account_json}", "password": "wrong-on-purpose"}',
             ),
             Step(
                 "Send an operator object where the value belongs.",
@@ -364,7 +372,7 @@ PLAYBOOKS: tuple[Playbook, ...] = (
                 "An operator was accepted in place of a value: the filter can be rewritten.",
                 proof="{accepted_text}",
                 method="POST",
-                body='{"email": "{account}", "password": {"$ne": null}}',
+                body='{"email": "{account_json}", "password": {"$ne": null}}',
             ),
         ),
         stop_rules=(
@@ -406,6 +414,14 @@ def settings(playbook: Playbook, given: dict[str, str] | None = None) -> dict[st
         if not value:
             raise ValueError(f"{playbook.name} needs {param.name}: {param.describe}")
         values[param.name] = value
+    # Two safe spellings of each value, so a playbook never has to build them by hand.
+    # _2x percent-encodes every character twice, so a filter reading the name once still
+    # sees %2E%2E%2F and only the second decode turns it back into "../"; encoding the
+    # separators alone would leave the dots in plain sight. _json is escaped for a JSON
+    # body, so a value holding a quote cannot reshape the request around it.
+    for name, value in list(values.items()):
+        values[f"{name}_2x"] = "".join(f"%25{byte:02X}" for byte in value.encode())
+        values[f"{name}_json"] = json.dumps(value)[1:-1]
     return values
 
 
@@ -442,9 +458,21 @@ def as_steps(
     """
     _check_endpoint(endpoint)
     values = settings(playbook, given)
+    for step in playbook.steps:
+        if not oracle_survives_redaction(step, values):
+            # Saving this proof would store it as [redacted], and it would never match
+            # again, so the finding would read fixed for ever after.
+            raise ValueError(
+                f"the value given for {playbook.name} makes an oracle that looks like a "
+                "secret, which is redacted when it is saved and would then never match. "
+                "Give something duller that the answer also shows."
+            )
     out: list[dict[str, object]] = []
     for number, step in enumerate(playbook.steps, start=1):
         check = step.check(endpoint, values)
+        # The parameters are the agent's too, and they land in the path, so the whole path
+        # has to pass the same rule the endpoint did.
+        _check_endpoint(check.path)
         sending: dict[str, object] = {
             "step": number,
             "purpose": step.purpose,

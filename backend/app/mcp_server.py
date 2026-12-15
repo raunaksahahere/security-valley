@@ -288,7 +288,10 @@ async def playbook(
             "confirms the bug. Stop at the first proof step that holds and record that step. A "
             "404, 429 or 5xx answer proves nothing either way.",
             "steps": steps,
-            "used": playbook_library.settings(book, values),
+            "used": {
+                param.name: playbook_library.settings(book, values)[param.name]
+                for param in book.params
+            },
             "stop_rules": list(book.stop_rules),
         }
 

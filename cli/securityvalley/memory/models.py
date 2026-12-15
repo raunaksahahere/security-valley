@@ -67,7 +67,9 @@ class ReplayCheck(BaseModel):
     body: str | None = None
     expect_status: int | None = None
     expect_contains: str | None = None
+    expect_headers: dict[str, str] = Field(default_factory=dict)
     needs_auth: bool = False
+    gone_means_fixed: bool = False
 
     @model_validator(mode="after")
     def _validate(self) -> Self:
@@ -75,8 +77,22 @@ class ReplayCheck(BaseModel):
         parts = urlsplit(self.path)
         if parts.scheme or parts.netloc or not self.path.startswith("/"):
             raise ValueError("path must be relative to the target, such as /search?q=1")
-        if self.expect_status is None and not self.expect_contains:
-            raise ValueError("a check needs expect_status or expect_contains")
+        if self.expect_status is None and not self.expect_contains and not self.expect_headers:
+            raise ValueError("a check needs expect_status, expect_contains or expect_headers")
+        named = [name for name in self.expect_headers if name.lower() in SENSITIVE_HEADERS]
+        if named:
+            # A proof is kept for as long as the asset lives, so it may never hold a
+            # credential. Refusing is better than redacting: a redacted value would never
+            # match again, which hides a broken proof instead of showing one.
+            raise ValueError(
+                f"expect_headers may not hold {', '.join(sorted(named))}: a saved proof would "
+                "keep the value. Expect a status or body text instead."
+            )
+        self.expect_headers = {name.lower(): value for name, value in self.expect_headers.items()}
+        if "access-control-allow-origin" in self.expect_headers and not any(
+            name.lower() == "origin" for name in self.headers
+        ):
+            raise ValueError("a CORS proof must send the Origin it expects back: put it in headers")
         sensitive = [name for name in self.headers if name.lower() in SENSITIVE_HEADERS]
         if sensitive:
             self.needs_auth = True
