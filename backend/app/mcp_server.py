@@ -31,6 +31,7 @@ from securityvalley.memory import (
 )
 from securityvalley.memory import playbooks as playbook_library
 from securityvalley.memory.account import Account
+from securityvalley.memory.assets import asset_from_target
 from securityvalley.memory.models import now
 from securityvalley.memory.replay import SAFE_METHODS
 from securityvalley.memory.store import MemoryUnavailableError
@@ -268,15 +269,18 @@ async def playbook(
     request as the check, never a baseline step's."""
 
     def work() -> dict[str, Any]:
-        account, memory = _open(target)
+        account = _account()
+        # Only the address is needed. Opening the asset would add it to this person's list
+        # even though nothing has been tested yet.
+        asset = asset_from_target("web_application", {"target_url": _url(target)}, account.workspace)
         try:
             book = playbook_library.get(name)
             steps = playbook_library.as_steps(book, endpoint, values)
         except ValueError as e:
             return {"error": str(e)}
-        account.log("playbook", memory.asset.identity, f"{book.name} aimed at {endpoint}")
+        account.log("playbook", asset.identity, f"{book.name} aimed at {endpoint}")
         return {
-            "base_url": memory.asset.base_url,
+            "base_url": asset.base_url,
             "playbook": book.name,
             "title": book.title,
             "category": book.category,

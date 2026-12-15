@@ -149,3 +149,13 @@ def test_an_endpoint_a_browser_would_send_to_another_host_is_refused(
             client, signer.agent(), "playbook", target=SHOP, name="idor", endpoint=endpoint
         )
         assert "endpoint must" in answer["error"]
+
+
+def test_asking_for_a_playbook_does_not_add_the_asset_to_the_list(
+    client: TestClient, signer: Signer
+) -> None:
+    agent = signer.agent()
+    other = "https://never-tested.example"
+    call(client, agent, "playbook", target=other, name="idor", endpoint="/orders/")
+    listed: Any = call(client, agent, "list_assets")
+    assert "never-tested.example" not in str(listed)

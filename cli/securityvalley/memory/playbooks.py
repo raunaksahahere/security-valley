@@ -399,6 +399,9 @@ def get(name: str) -> Playbook:
         raise ValueError(f"No playbook named {name!r}. There is: {', '.join(names())}.") from None
 
 
+MOST_VALUE = 200
+
+
 def settings(playbook: Playbook, given: dict[str, str] | None = None) -> dict[str, str]:
     """What each parameter will be, taking the agent's value where it gave one."""
     given = given or {}
@@ -413,6 +416,9 @@ def settings(playbook: Playbook, given: dict[str, str] | None = None) -> dict[st
         value = given.get(param.name) or param.default
         if not value:
             raise ValueError(f"{playbook.name} needs {param.name}: {param.describe}")
+        # The endpoint check caps a path, but a value can land in a body instead.
+        if len(value) > MOST_VALUE:
+            raise ValueError(f"{param.name} must be at most {MOST_VALUE} characters")
         values[param.name] = value
     # Two safe spellings of each value, so a playbook never has to build them by hand.
     # _2x percent-encodes every character twice, so a filter reading the name once still

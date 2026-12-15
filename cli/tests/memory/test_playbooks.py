@@ -208,3 +208,10 @@ def test_a_value_holding_a_quote_cannot_reshape_a_json_body() -> None:
     steps = playbooks.as_steps(playbooks.get("nosql-injection"), "/login", {"account": 'a"x'})
     body = steps[0]["request"]["body"]
     assert json.loads(body)["email"] == 'a"x'
+
+
+def test_a_value_longer_than_the_cap_is_refused_even_when_it_only_reaches_a_body() -> None:
+    book = playbooks.get("nosql-injection")
+    with pytest.raises(ValueError, match="at most"):
+        playbooks.as_steps(book, "/login", {"account": "a" * (playbooks.MOST_VALUE + 1)})
+    assert playbooks.as_steps(book, "/login", {"account": "a" * playbooks.MOST_VALUE})
