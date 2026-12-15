@@ -29,6 +29,7 @@ from securityvalley.memory import (
     ReplayCheck,
     report,
 )
+from securityvalley.memory import playbooks as playbook_library
 from securityvalley.memory.account import Account
 from securityvalley.memory.models import now
 from securityvalley.memory.replay import SAFE_METHODS
@@ -202,6 +203,63 @@ async def scan(
             instruction=f"\n## Request from the person\n\n{instruction}\n" if instruction else "",
             memory=MemorySession([memory]).prompt_block(instruction or "Security assessment"),
         )
+
+    return await _run(work)
+
+
+@mcp.tool()
+async def playbooks() -> list[dict[str, str]]:
+    """The tested probe sequences this server can hand out, with what each one is for.
+    Pick one by name and call playbook to get its steps."""
+
+    def work() -> list[dict[str, str]]:
+        return [
+            {
+                "name": book.name,
+                "title": book.title,
+                "severity": book.severity,
+                "use_it_when": book.applies_to,
+            }
+            for book in playbook_library.PLAYBOOKS
+        ]
+
+    return await _run(work)
+
+
+@mcp.tool()
+async def playbook(
+    target: Target,
+    name: Annotated[str, Field(description="A name from the playbooks tool")],
+    endpoint: Annotated[
+        str, Field(description="Where to aim it, as a path on the asset, such as /search?q=")
+    ],
+) -> dict[str, Any]:
+    """The steps of one playbook, aimed at an endpoint you chose. You send each request
+    yourself, in order, and stop as soon as a step confirms the bug. This server never sends
+    them. The steps come from a fixed library in Security Valley, so nothing the asset answers
+    can change them. Report what you confirm with record_finding, using the step that proved
+    it as the check."""
+
+    def work() -> dict[str, Any]:
+        account, memory = _open(target)
+        try:
+            book = playbook_library.get(name)
+            steps = playbook_library.as_steps(book, endpoint)
+        except ValueError as e:
+            return {"error": str(e)}
+        account.log("playbook", memory.asset.identity, f"{book.name} aimed at {endpoint}")
+        return {
+            "base_url": memory.asset.base_url,
+            "playbook": book.name,
+            "title": book.title,
+            "category": book.category,
+            "severity_if_confirmed": book.severity,
+            "how": "Send each request to base_url + path, in order. A step is confirmed when "
+            "the answer holds its expect_contains. Stop at the first step that confirms, and "
+            "record it. A 404, 429 or 5xx answer proves nothing.",
+            "steps": steps,
+            "stop_rules": list(book.stop_rules),
+        }
 
     return await _run(work)
 
