@@ -10,6 +10,7 @@ import SectionHead from "@/components/SectionHead";
 
 const TOOLS = [
   ["scan", "The task for your agent: scope, rules and everything already known"],
+  ["playbooks · playbook", "Tested probe sequences, one aimed at the endpoint you choose"],
   ["retest", "Every remembered proof, for your agent to replay"],
   ["record_finding · record_dead_end · record_retest", "What your agent learned, saved to your memory"],
   ["recall · ask", "What is known about an asset, or an answer drawn only from memory"],

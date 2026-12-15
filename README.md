@@ -198,7 +198,7 @@ will refuse it.
 ### Use the coding agent you already have
 
 ```bash
-securityvalley scan --target http://127.0.0.1:5001 --agent claude   # or codex
+securityvalley scan --target http://127.0.0.1:5001 --agent claude   # or: --agent codex --agent-network
 ```
 
 The CLI first replays every remembered proof without an AI. Then it gives your own agent a task
