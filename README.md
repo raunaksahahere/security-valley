@@ -136,6 +136,11 @@ The API never sends a request to a target: every test request comes from your ag
 It holds the Geniffy key, checks each Clerk token, and only touches the spaces of the signed-in
 account. The website shows that account's assets, findings and recent activity.
 
+What an agent saves was written after reading a target that may be hostile, and a later agent
+reads it back. So recalled text comes marked as notes, not instructions, and credentials are
+redacted before anything is saved. `forget` is guarded only by the agent's own `confirm`, so a
+misled agent could erase an asset's history; moving that step to the dashboard is planned.
+
 ## Project structure
 
 ```
@@ -208,9 +213,12 @@ Docker.
   `{prompt}` in it (`--agent "my-agent {prompt}"`), and every agent with `-n`. Exit the agent when
   it is done and the results are saved.
 - `SECURITYVALLEY_AGENT` sets the default, and `SECURITYVALLEY_AGENT_MODEL` picks its model.
-- In the full-screen view Claude Code may only run `curl` as a shell command.
+- In the full-screen view Claude Code may only run `curl` as a shell command, and only to the
+  scan's targets. A command that writes or uploads a file, reads `file://` or chains another
+  command is refused, with the reason, so the agent can try again.
 - The agent runs on your computer, not in the Docker sandbox. Codex keeps its own sandbox, with
-  network access on. Test only what you own or have permission to test.
+  network access off. Add `--agent-network` when it must reach a URL target; it can then reach
+  any host. Test only what you own or have permission to test.
 - The agent never gets a Geniffy key; nobody but the API has one.
 
 ### Use a model you host yourself
@@ -268,6 +276,8 @@ cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 2. **Render:** create a Blueprint from [render.yaml](render.yaml) and enter `GENIFFY_API_KEY`,
    `CLERK_ISSUER` (Clerk's Frontend API URL), `PUBLIC_URL` (the service's own address) and
    `ALLOWED_ORIGINS` (the website's address). The MCP server is then at `PUBLIC_URL/mcp`.
+   Without `ALLOWED_ORIGINS` the website cannot sign in: the API refuses every website session
+   rather than accept one from any page.
 3. **Vercel:** import the repository with `frontend` as the root directory. If Render gave the
    service another address, set it as `BACKEND_URL` before building.
 
