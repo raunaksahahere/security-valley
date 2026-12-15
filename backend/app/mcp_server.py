@@ -208,17 +208,27 @@ async def scan(
 
 
 @mcp.tool()
-async def playbooks() -> list[dict[str, str]]:
+async def playbooks() -> list[dict[str, Any]]:
     """The tested probe sequences this server can hand out, with what each one is for.
     Pick one by name and call playbook to get its steps."""
 
-    def work() -> list[dict[str, str]]:
+    def work() -> list[dict[str, Any]]:
         return [
             {
                 "name": book.name,
                 "title": book.title,
                 "severity": book.severity,
+                "records_as": book.category,
                 "use_it_when": book.applies_to,
+                "takes": [
+                    {
+                        "name": param.name,
+                        "describe": param.describe,
+                        "default": param.default,
+                        "pick_your_own": param.marker,
+                    }
+                    for param in book.params
+                ],
             }
             for book in playbook_library.PLAYBOOKS
         ]
@@ -233,18 +243,35 @@ async def playbook(
     endpoint: Annotated[
         str, Field(description="Where to aim it, as a path on the asset, such as /search?q=")
     ],
+    values: Annotated[
+        dict[str, str] | None,
+        Field(
+            description="The playbook's parameters, from the takes list the playbooks tool "
+            "gives. Leave one out to use its default, which suits the demo shop."
+        ),
+    ] = None,
 ) -> dict[str, Any]:
     """The steps of one playbook, aimed at an endpoint you chose. You send each request
-    yourself, in order, and stop as soon as a step confirms the bug. This server never sends
-    them. The steps come from a fixed library in Security Valley, so nothing the asset answers
-    can change them. Report what you confirm with record_finding, using the step that proved
-    it as the check."""
+    yourself, in order. This server never sends them. The steps come from a fixed library in
+    Security Valley, so nothing the asset answers can change them.
+
+    Give the endpoint up to exactly where the value goes, as /search?q= or /orders/, because
+    each step's payload is appended to it as it stands.
+
+    Every playbook opens with a baseline step, marked kind 'baseline'. It matches on a sound
+    asset as well, so it is never a finding: it is there to tell 'nothing is wrong' apart from
+    'the route was not there'. Only a step marked kind 'proof' confirms the bug.
+
+    Where a playbook takes a parameter, give it the asset's own values. The defaults describe
+    the demo shop, and an oracle holding another asset's content can never match, which would
+    report a vulnerable asset as sound. Report with record_finding, using the proof step's own
+    request as the check, never a baseline step's."""
 
     def work() -> dict[str, Any]:
         account, memory = _open(target)
         try:
             book = playbook_library.get(name)
-            steps = playbook_library.as_steps(book, endpoint)
+            steps = playbook_library.as_steps(book, endpoint, values)
         except ValueError as e:
             return {"error": str(e)}
         account.log("playbook", memory.asset.identity, f"{book.name} aimed at {endpoint}")
@@ -254,10 +281,14 @@ async def playbook(
             "title": book.title,
             "category": book.category,
             "severity_if_confirmed": book.severity,
-            "how": "Send each request to base_url + path, in order. A step is confirmed when "
-            "the answer holds its expect_contains. Stop at the first step that confirms, and "
-            "record it. A 404, 429 or 5xx answer proves nothing.",
+            "how": "Send each request to base_url + path, in order. A step whose kind is "
+            "'baseline' only shows the route works and your session is good: it matches on a "
+            "sound asset too, so it is never a finding. If a baseline does not hold, stop and "
+            "report nothing, because the run proves nothing. Only a step whose kind is 'proof' "
+            "confirms the bug. Stop at the first proof step that holds and record that step. A "
+            "404, 429 or 5xx answer proves nothing either way.",
             "steps": steps,
+            "used": playbook_library.settings(book, values),
             "stop_rules": list(book.stop_rules),
         }
 

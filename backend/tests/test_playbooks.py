@@ -14,7 +14,11 @@ def test_the_library_is_listed_with_what_each_one_is_for(
 ) -> None:
     listed = call(client, signer.agent(), "playbooks")
     assert [book["name"] for book in listed] == playbooks.names()
-    assert all(book["use_it_when"] and book["title"] for book in listed)
+    assert all(book["use_it_when"] for book in listed)
+    assert all(book["title"] for book in listed)
+    sqli = next(book for book in listed if book["name"] == "sql-injection")
+    assert [param["name"] for param in sqli["takes"]] == ["marker"]
+    assert sqli["takes"][0]["pick_your_own"] is True
 
 
 def test_a_playbook_comes_back_aimed_at_the_endpoint(client: TestClient, signer: Signer) -> None:
@@ -91,3 +95,55 @@ def test_asking_for_a_playbook_is_written_to_the_account_log(
     call(client, agent, "playbook", target=SHOP, name="idor", endpoint="/orders/")
     events: Any = call(client, agent, "history")
     assert any("playbook" in str(event) and "idor" in str(event) for event in events)
+
+
+def test_the_agent_can_supply_the_assets_own_values(client: TestClient, signer: Signer) -> None:
+    """A default oracle describes the demo shop, and would never match another asset."""
+    handed = call(
+        client,
+        signer.agent(),
+        "playbook",
+        target=SHOP,
+        name="sql-injection",
+        endpoint="/search?q=",
+        values={"marker": "zq7v"},
+    )
+    assert handed["used"] == {"marker": "zq7v"}
+    attacks = [step for step in handed["steps"] if step["kind"] == "proof"]
+    assert attacks
+    assert all(step["request"]["expect_contains"] == "zq7v" for step in attacks)
+
+
+def test_a_parameter_the_playbook_does_not_take_is_refused(
+    client: TestClient, signer: Signer
+) -> None:
+    answer = call(
+        client,
+        signer.agent(),
+        "playbook",
+        target=SHOP,
+        name="idor",
+        endpoint="/orders/",
+        values={"marker": "x"},
+    )
+    assert "no parameter" in answer["error"]
+    assert "steps" not in answer
+
+
+def test_a_baseline_step_is_marked_so_it_is_never_recorded(
+    client: TestClient, signer: Signer
+) -> None:
+    handed = call(client, signer.agent(), "playbook", target=SHOP, name="idor", endpoint="/orders/")
+    assert handed["steps"][0]["kind"] == "baseline"
+    assert [step["kind"] for step in handed["steps"][1:]] == ["proof"]
+    assert "baseline" in handed["how"]
+
+
+def test_an_endpoint_a_browser_would_send_to_another_host_is_refused(
+    client: TestClient, signer: Signer
+) -> None:
+    for endpoint in ("/a\\evil.example", "/a#b", "/a b"):
+        answer = call(
+            client, signer.agent(), "playbook", target=SHOP, name="idor", endpoint=endpoint
+        )
+        assert "endpoint must" in answer["error"]
