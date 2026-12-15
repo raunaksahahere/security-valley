@@ -30,7 +30,7 @@
 
 | | |
 | --- | --- |
-| Video (3 minutes) | To be added |
+| Video (1½ minutes) | [Watch on YouTube](https://youtu.be/GgXokwj48A0) · [download the MP4](docs/demo.mp4) |
 | Live site | [security-valley.vercel.app](https://security-valley.vercel.app) (sign in to try the demo) |
 | MCP server | `https://security-valley-showcase.onrender.com/mcp` |
 | Slides | [docs/slides.pdf](docs/slides.pdf) ([PowerPoint](docs/slides.pptx)) |
