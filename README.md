@@ -295,6 +295,8 @@ it was imported in the first commit and is derived from [Strix](https://github.c
 
 ## Team
 
+Team **Virtual Valley** built Security Valley.
+
 - Raunak Saha ([raunaksahahere](https://github.com/raunaksahahere))
 - Abhirup Sarkar ([abhirup-glich](https://github.com/abhirup-glich))
 
