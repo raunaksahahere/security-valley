@@ -1,11 +1,11 @@
 """The showcase, now for signed-in visitors only."""
 
 import pytest
-from conftest import Signer
+from conftest import ISSUER, PUBLIC_URL, Signer
 from fastapi.testclient import TestClient
 from tests.memory.conftest import FakeGeniffy
 
-from app import main
+from app import auth, main
 
 
 def assess(client: TestClient, headers: dict[str, str], release: int, memory: bool = True) -> dict:
@@ -46,6 +46,18 @@ def test_showcase_needs_a_website_session(client: TestClient, signer: Signer) ->
     ]
     for headers in refused:
         assert client.get("/api/memory", headers=headers).status_code == 401
+
+
+def test_no_allowed_origins_refuses_every_website_session(
+    client: TestClient, signer: Signer
+) -> None:
+    # ALLOWED_ORIGINS is set by hand on Render, so an empty one must close the door, not open it.
+    settings = auth.Settings(issuer=ISSUER, public_url=PUBLIC_URL, origins=())
+    auth.set_verifier(auth.ClerkVerifier(settings, keys=signer))
+    for headers in (signer.website(), signer.website(azp="https://evil.test")):
+        response = client.get("/api/memory", headers=headers)
+        assert response.status_code == 401
+        assert "ALLOWED_ORIGINS" in response.json()["detail"]
 
 
 def test_only_expired_anonymous_showcase_spaces_are_erased(

@@ -94,8 +94,11 @@ class ClerkVerifier:
             raise InvalidToken("This is not a website session.")
         if claims.get("sts") == "pending":
             raise InvalidToken("Finish signing up first.")
-        # azp is the page that asked for the token. Only our own website may.
-        if self.settings.origins and claims.get("azp") not in self.settings.origins:
+        # azp is the page that asked for the token. Only our own website may. With no
+        # origins set, nobody is the website, so refuse rather than skip the check.
+        if not self.settings.origins:
+            raise InvalidToken("Website sign-in is not set up: ALLOWED_ORIGINS is empty.")
+        if claims.get("azp") not in self.settings.origins:
             raise InvalidToken("This session belongs to another website.")
         return str(claims["sub"])
 

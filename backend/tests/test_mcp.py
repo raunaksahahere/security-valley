@@ -324,7 +324,10 @@ def test_reports_download_only_for_their_owner(client: TestClient, signer: Signe
     shown = client.get(f"/api/assets/{space}/assessment", headers=site)
     assert shown.json()["findings"][0]["cwe"] == "CWE-89"
     assert len(client.get("/api/account", headers=site).json()["activity"]) == before
-    assert client.get(f"/api/assets/{space}/assessment", headers=signer.website("user_b")).status_code == 404
+    assert (
+        client.get(f"/api/assets/{space}/assessment", headers=signer.website("user_b")).status_code
+        == 404
+    )
 
 
 def test_sample_assessment_is_a_current_report(client: TestClient, signer: Signer) -> None:
@@ -332,7 +335,9 @@ def test_sample_assessment_is_a_current_report(client: TestClient, signer: Signe
     sample = client.get("/api/sample/assessment", headers=site).json()
     assert sample["schema"] == report.SCHEMA
     body = {k: v for k, v in sample.items() if k not in report._SEAL}
-    assert report._seal(body, sample["generated_at"], "")["content_sha256"] == sample["content_sha256"]
+    assert (
+        report._seal(body, sample["generated_at"], "")["content_sha256"] == sample["content_sha256"]
+    )
     assert {f["status"] for f in sample["findings"]} == {"open", "regressed", "accepted_risk"}
 
     pdf = client.get("/api/sample/report", params={"client": "Para Shop"}, headers=site)
@@ -352,7 +357,9 @@ def test_downloaded_reports_are_kept_as_they_were(
     history = f"/api/assets/{space}/reports"
     assert client.get(history, headers=site).json() == {"reports": []}
 
-    first = client.get(f"/api/assets/{space}/report", params={"format": "json"}, headers=site).json()
+    first = client.get(
+        f"/api/assets/{space}/report", params={"format": "json"}, headers=site
+    ).json()
     client.get(f"/api/assets/{space}/report", headers=site)  # the same records: the same version
     call(client, agent, "record_finding", category="xss", **{**finding, "title": "Stored XSS"})
     client.get(f"/api/assets/{space}/report", params={"client": "Para Shop"}, headers=site)
@@ -397,4 +404,3 @@ def test_a_kept_report_that_was_changed_is_refused(
     copy["findings"] = copy["findings"][:1]
     geniffy._spaces[account]["files"][path] = json.dumps(copy)
     assert client.get(f"/api/sample/reports/{kept['report_id']}", headers=site).status_code == 404
-

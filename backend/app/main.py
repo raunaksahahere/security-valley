@@ -273,7 +273,9 @@ def _issued_file(account: Account, space: str, report_id: str, format: Format) -
 
 
 @app.get("/api/assets/{space}/reports/{report_id}")
-def download_issued(space: str, report_id: str, user: WebsiteUser, format: Format = "pdf") -> Response:
+def download_issued(
+    space: str, report_id: str, user: WebsiteUser, format: Format = "pdf"
+) -> Response:
     """A report exactly as it was first downloaded, whatever has changed since."""
     actions_today.take()
     account = Account(user)
