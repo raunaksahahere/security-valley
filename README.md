@@ -113,7 +113,9 @@ an LLM, so the count is repeatable. Savings in a full agent scan have not been m
 1. Add the MCP server to your agent and pick it in `/mcp`. The agent opens a browser, you sign in
    to Security Valley with Clerk, approve access, and go back to your agent.
 2. `scan` gives the agent the target's history from Geniffy and a task. The agent tests the target
-   itself and saves what it finds with `record_finding` and `record_dead_end`.
+   itself and saves what it finds with `record_finding` and `record_dead_end`. Where it would
+   rather not invent the probes, `playbook` hands it a tested sequence for one weakness class,
+   aimed at an endpoint it picks.
 3. `retest` returns every remembered proof. The agent replays them and saves each result, so a
    finding becomes fixed or **regressed**.
 
@@ -124,6 +126,7 @@ an LLM, so the count is repeatable. Savings in a full agent scan have not been m
 | `whoami`, `list_assets`, `history` | Who is signed in, their assets, and recent activity |
 | `scan` | The task for your agent: scope, rules and everything already known about the asset |
 | `recall`, `ask` | The asset's briefing, or an answer from its memory |
+| `playbooks`, `playbook` | The tested probe sequences, and one aimed at an endpoint you choose |
 | `retest` | Every remembered proof, for your agent to replay |
 | `record_finding`, `record_dead_end`, `record_retest` | What your agent learned, saved to your memory; a finding carries its impact, fix and optional CVSS vector |
 | `decide`, `set_finding_status`, `correct`, `forget` | Team decisions, accepted risks, fixes to memory, and erasing an asset |
