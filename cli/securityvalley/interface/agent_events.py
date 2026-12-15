@@ -20,6 +20,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
+from .curl_guard import hook_settings
 from .own_agent import PROMPT, RESULTS, AgentError
 
 
@@ -37,10 +38,17 @@ _CLAUDE_TOOLS = {
 
 
 def stream_command(
-    agent: str, sources: list[str] | None = None, model: str | None = None
+    agent: str,
+    sources: list[str] | None = None,
+    model: str | None = None,
+    *,
+    hosts: list[str] | None = None,
 ) -> list[str]:
-    """The command that makes an agent work unattended and report each step as JSON."""
-    return _command(agent, PROMPT, sources, model)
+    """The command that makes an agent work unattended and report each step as JSON.
+
+    `hosts` are the targets' host names, the only ones Claude Code's curl may reach.
+    """
+    return _command(agent, PROMPT, sources, model, hosts=hosts)
 
 
 def resume_command(
@@ -49,9 +57,11 @@ def resume_command(
     message: str,
     sources: list[str] | None = None,
     model: str | None = None,
+    *,
+    hosts: list[str] | None = None,
 ) -> list[str]:
     """Send a follow-up to a session that a "session" event named."""
-    return _command(agent, message, sources, model, session_id)
+    return _command(agent, message, sources, model, session_id, hosts=hosts)
 
 
 def _command(
@@ -60,6 +70,8 @@ def _command(
     sources: list[str] | None,
     model: str | None,
     resume: str | None = None,
+    *,
+    hosts: list[str] | None = None,
 ) -> list[str]:
     model = model or os.getenv("SECURITYVALLEY_AGENT_MODEL")
     if agent == "claude":
@@ -76,6 +88,8 @@ def _command(
         # File edits stay in the run directory, and curl is the only shell command.
         command += ["--permission-mode", "acceptEdits", "--tools", "Bash,Read,Write,Edit,Glob,Grep"]
         command += ["--allowedTools", "Bash(curl *)"]
+        # curl alone can still read, write and send local files, so a hook checks each command.
+        command += ["--settings", json.dumps(hook_settings(hosts))]
         command += ["--model", model] if model else []
         command += ["--resume", resume] if resume else []
         command += ["--add-dir", *sources] if sources else []

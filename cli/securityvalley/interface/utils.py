@@ -350,6 +350,7 @@ def clone_repository(repo_url: str, run_name: str, dest_name: str | None = None)
                 [
                     git_executable,
                     "clone",
+                    "--",  # a URL that starts with "-" is still a URL, not an option
                     repo_url,
                     str(clone_path),
                 ],

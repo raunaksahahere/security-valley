@@ -326,6 +326,7 @@ def own_agent_run(args: Any, tracer: Tracer) -> OwnAgentRun:
         stream_agent,
         stream_command,
     )
+    from securityvalley.interface.curl_guard import target_hosts
     from securityvalley.memory import get_memory_session
 
     session = get_memory_session()
@@ -335,7 +336,8 @@ def own_agent_run(args: Any, tracer: Tracer) -> OwnAgentRun:
             f"{run_dir / own_agent.RESULTS} already exists. Choose another --run-name."
         )
     sources = own_agent.code_dirs(args.targets_info)
-    command = stream_command(args.agent, sources)
+    hosts = target_hosts(args.targets_info)
+    command = stream_command(args.agent, sources, hosts=hosts)
     run_dir.mkdir(parents=True, exist_ok=True)
 
     def write_task(replayed: list[RetestResult]) -> None:
@@ -350,7 +352,7 @@ def own_agent_run(args: Any, tracer: Tracer) -> OwnAgentRun:
         collect=own_agent.collect,
         session=session,
         env=own_agent.agent_env(),
-        resume=partial(resume_command, args.agent, sources=sources),
+        resume=partial(resume_command, args.agent, sources=sources, hosts=hosts),
         write_task=write_task,
         name=agent_name(args.agent),
         task="Security assessment of " + ", ".join(t["original"] for t in args.targets_info),

@@ -39,6 +39,11 @@ class DockerRuntime(AbstractRuntime):
             s.bind(("", 0))
             return cast("int", s.getsockname()[1])
 
+    def _published(self, port: int) -> int | tuple[str, int]:
+        """Where the host listens for a sandbox port: only on this computer, unless Docker
+        runs on another one, which the CLI then reaches over the network."""
+        return ("127.0.0.1", port) if self._resolve_docker_host() == "127.0.0.1" else port
+
     def _get_scan_id(self, agent_id: str) -> str:
         try:
             from securityvalley.telemetry.tracer import get_global_tracer
@@ -112,8 +117,8 @@ class DockerRuntime(AbstractRuntime):
                     name=container_name,
                     hostname=f"securityvalley-scan-{scan_id}",
                     ports={
-                        f"{caido_port}/tcp": caido_port,
-                        f"{tool_server_port}/tcp": tool_server_port,
+                        f"{caido_port}/tcp": self._published(caido_port),
+                        f"{tool_server_port}/tcp": self._published(tool_server_port),
                     },
                     cap_add=["NET_ADMIN", "NET_RAW"],
                     labels={"securityvalley-scan-id": scan_id},
