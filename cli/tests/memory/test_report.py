@@ -195,3 +195,14 @@ def test_engagement_changes_are_sealed_again(remember: Callable[..., AssetMemory
     assert signed["engagement"]["client"] == "Para Shop"
     assert signed["content_sha256"] != data["content_sha256"]
     assert report.with_engagement(signed, {}) == data
+
+
+def test_weakness_tables_follow_the_cwe_and_owasp_lists():
+    assert report._cwe("Password reset poisoning") == "CWE-640"
+    assert report._cwe("prototype-pollution") == "CWE-1321"
+    assert report._cwe("oauth-missing-state") == "CWE-352"
+    # Broad or guessed entries stay unmapped: CWE-840 is a prohibited grouping, RCE is an impact.
+    assert report._cwe("business-logic") == ""
+    assert report._cwe("rce") == ""
+    assert report._OWASP["cors"] == "A05:2021 Security Misconfiguration"
+    assert report._OWASP["http-request-smuggling"].startswith("A04")

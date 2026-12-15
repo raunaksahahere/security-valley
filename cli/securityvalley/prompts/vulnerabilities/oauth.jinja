@@ -1,0 +1,37 @@
+<oauth_flaws_guide>
+<title>OAUTH AND OPENID CONNECT FLAWS</title>
+
+<critical>OAuth bugs usually mean a stolen code or token, or a forced account link, and so account takeover. Map the whole flow first. Test with two accounts the tester owns, never with real users.</critical>
+
+<scope>
+- Sign in with a provider, account linking and API authorisation
+- Authorize, callback and token endpoints, plus client_id, scopes and registered redirect URIs
+- Single-page and mobile apps that handle tokens themselves
+</scope>
+
+<methodology>
+1. Map the flow: response_type (code or token), use of PKCE, state, nonce, scopes and how redirect_uri is registered.
+2. redirect_uri checks: try other paths, subdomains, parameter pollution, an open redirect on an allowed domain, and scheme or port changes. A code or token reaching the tester's host is the proof.
+3. state: if it is missing or not tied to the session, a login CSRF or forced account link is possible.
+4. Token handling: tokens in URLs or fragments can leak through Referer headers and logs. Check that a token for one client is refused by another (audience check).
+5. Code and PKCE: a code that works twice, PKCE that can be dropped or downgraded to plain, a code not bound to its client.
+6. Account linking: an email address trusted from the provider without verification, or a provider identity linked to someone else's account.
+</methodology>
+
+<safe_confirmation>
+- Two tester-owned accounts: show the code or token arriving at a tester-controlled URL, or a forced link between the two accounts
+- Redact codes and tokens in the report
+</safe_confirmation>
+
+<false_positives>
+- redirect_uri variations that the provider rejects even though the app accepts them
+- A state value that is present and checked on the server (verify by replaying a wrong one)
+- Scopes that look broad but grant nothing more than the user already had
+</false_positives>
+
+<reporting>
+Report the step in the flow, the exact parameter change and the captured artefact (redacted). Use oauth-redirect-uri (CWE-601) for redirect flaws and oauth-missing-state (CWE-352) for state flaws. Plain "oauth" is left unmapped.
+</reporting>
+
+<remember>Show the artefact leaving the flow, or an account link that was not meant to exist. Without that, a difference in parameters is only a lead.</remember>
+</oauth_flaws_guide>

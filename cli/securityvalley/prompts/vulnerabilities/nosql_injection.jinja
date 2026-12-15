@@ -1,0 +1,48 @@
+<nosql_injection_guide>
+<title>NOSQL INJECTION</title>
+
+<critical>NoSQL injection changes the meaning of a query by sending objects, operators or script where a plain value is expected. The fastest wins are authentication bypass and filter bypass on JSON and form endpoints. Prove the logic changed with a true and false pair. Never read other people's data.</critical>
+
+<scope>
+- Login, search, filter and lookup endpoints backed by MongoDB, CouchDB, Firebase or Supabase style filters
+- Any parameter that is turned into a query object, in JSON bodies, forms or nested query strings
+- Server-side JavaScript in queries ($where, mapReduce) and aggregation pipelines built from user input
+</scope>
+
+<methodology>
+1. Baseline each endpoint with a normal value. Note status, size, timing and error text.
+2. Change the type: send an object or array where a string is expected, and a lone quote or backslash. Compare with the baseline.
+3. Inject operators. In JSON replace a value with an object such as {"$ne": null}, {"$gt": ""} or {"$in": ["x"]}. In forms and query strings use bracket syntax: user[$ne]=x.
+4. Build a true and false pair that differs only in an always-true and an always-false operator. A consistent difference proves the filter is evaluated.
+5. Where JavaScript runs in the query, use a harmless always-true and always-false expression pair. Use timing only with a tiny, bounded delay.
+</methodology>
+
+<high_value_targets>
+- Login and password reset: an operator in place of the password
+- Search and listing endpoints that accept filter objects
+- Endpoints that take sort, projection or aggregation options from the client
+</high_value_targets>
+
+<safe_confirmation>
+- Two requests that differ only in the true or false operator and give consistently different results, with no personal data in the proof
+- A sign-in to the tester's own test account without its password
+- One anchored prefix test with $regex to show the filter is evaluated. Stop there
+</safe_confirmation>
+
+<do_not>
+- Enumerate real users, dump collections or brute-force secrets character by character
+- Run heavy $where loops or long timing delays
+</do_not>
+
+<false_positives>
+- A 500 caused by a type mismatch with no change in logic
+- Frameworks that cast objects to strings (the value becomes "[object Object]")
+- Differences caused by rate limiting or caching instead of the operator
+</false_positives>
+
+<reporting>
+Report the endpoint, the parameter, the operator used and the true and false pair as proof. Category: nosql-injection (CWE-943).
+</reporting>
+
+<remember>Show that the query logic changed, then stop. A pair of responses is enough proof; a data dump is not needed and is not allowed.</remember>
+</nosql_injection_guide>

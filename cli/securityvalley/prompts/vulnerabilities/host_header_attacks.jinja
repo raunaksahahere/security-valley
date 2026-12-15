@@ -1,0 +1,38 @@
+<host_header_attacks_guide>
+<title>HOST HEADER ATTACKS</title>
+
+<critical>Applications that trust the Host header, or headers that override it, can send users links that point at an attacker's server. The best known result is password reset poisoning, which can lead to account takeover. Test with the tester's own account only.</critical>
+
+<scope>
+- Password reset, email verification, invitation and magic-link flows that build absolute URLs
+- Redirects, canonical links and script URLs built from the request host
+- Virtual host routing and internal host names reachable through the front end
+- Caches that may store a response shaped by the header
+</scope>
+
+<methodology>
+1. Baseline a normal request, then vary Host. Also try X-Forwarded-Host, X-Host, X-Forwarded-Server, Forwarded: host=, a duplicate Host header and an absolute-URI request line.
+2. Reflection: look for the injected host in links, Location headers, canonical tags, form actions and script sources.
+3. Reset poisoning: request a reset for the tester's own account with a tester-controlled host. Check whether the emailed link points to that host.
+4. Routing: try localhost or internal names in Host and see whether a different application (an admin panel) answers.
+5. Cache interaction: if an unkeyed header is reflected into a cacheable page, hand off to cache poisoning methods and always use a unique cache-buster parameter.
+</methodology>
+
+<safe_confirmation>
+- A reset email for the tester's own account that shows the injected host, with the token redacted in the report
+- Never request resets for other users' accounts
+- Never store a poisoned response in a shared cache without a cache-buster
+</safe_confirmation>
+
+<false_positives>
+- The host reflected only in an error page with no security effect
+- A proxy or load balancer that normalises or overrides the header before the application sees it
+- Links that stay on the real host even though the header was reflected elsewhere
+</false_positives>
+
+<reporting>
+Report the header used, where it is reflected and the reset link proof with the token redacted. Use password-reset-poisoning (CWE-640) when a reset link is poisoned. A host header issue by itself is reported by what it leads to.
+</reporting>
+
+<remember>Reflection is only a lead. The finding is a link or routing decision that an attacker controls, shown on the tester's own account.</remember>
+</host_header_attacks_guide>

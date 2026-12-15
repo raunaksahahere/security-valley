@@ -1,0 +1,34 @@
+<prototype_pollution_guide>
+<title>PROTOTYPE POLLUTION</title>
+
+<critical>Prototype pollution lets input add properties to the base object that every JavaScript object inherits. It can lead to XSS in the browser and to privilege flags or code execution on the server. On a server, the change lasts until the process restarts, so use a test instance and clean up.</critical>
+
+<scope>
+- Node.js servers that merge, clone or extend JSON bodies and query objects (lodash merge, deep-assign, custom merge code)
+- Browser code that parses URL parameters or the hash into objects
+- Libraries on the page that read options from inherited properties (gadgets)
+</scope>
+
+<methodology>
+1. Server probes: send a JSON body with "__proto__": {"marker_x": "1"} and with "constructor": {"prototype": {"marker_x": "1"}}. Also use nested query forms such as __proto__[marker_x]=1.
+2. Detection without damage: find a property that changes harmless output, such as a JSON formatting or status option, then check that a later, unrelated response shows the marker.
+3. Browser probes: open the page with ?__proto__[marker_x]=1 or #__proto__[marker_x]=1, then check Object.prototype.marker_x in the console. Look for gadgets in scripts and HTML sinks.
+4. Escalation (describe it, do not chase it on production): a gadget can lead to XSS in the browser, or on the server to privilege flags or child process options that lead to code execution.
+</methodology>
+
+<safe_confirmation>
+- A unique, harmless marker that shows up on an unrelated object or response, plus the sink that merged it if the source is available
+- Then clean up: remove the property or restart the test instance. Never pollute properties used for auth, routing or process spawning on a shared or production instance
+</safe_confirmation>
+
+<false_positives>
+- The key echoed back in the same object without reaching the prototype
+- Frameworks that strip __proto__, and JSON.parse, which creates an own property that is not pollution unless it is merged later
+</false_positives>
+
+<reporting>
+Report the source parameter, the sink, any gadget found and a persistence note. Category: prototype-pollution (CWE-1321). OWASP 2021 has no matching class, so leave it blank.
+</reporting>
+
+<remember>Proof is a marker that appears where it was never set. Keep it harmless, and undo it.</remember>
+</prototype_pollution_guide>

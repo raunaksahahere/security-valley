@@ -109,9 +109,11 @@ Example: push graphic-context\nfill 'url(https://x.tld/a"|id>/tmp/o")'\npop grap
 </container_and_kubernetes>
 
 <post_exploitation>
-- Privilege escalation: sudo -l; SUID binaries; capabilities (getcap -r / 2>/dev/null)
-- Persistence: cron/systemd/user services; web shell behind auth; plugin hooks; supply chain in CI/CD
-- Lateral movement: pivot with SSH keys, cloud metadata credentials, internal service tokens
+- Prove execution with read-only identity commands (id, uname -a, whoami, hostname, pwd) in a single command, and put the output in the proof
+- Blind cases: an out-of-band DNS or HTTP callback only to a unique host the tester controls, or a small, bounded timing difference
+- If a write is needed to show impact, create at most one harmless marker file in a temporary directory and remove it afterwards
+- Do not open reverse or bind shells, add persistence, move laterally or escalate privileges unless the scope explicitly allows it
+- Record escalation context as observations for the report (sudo -l output, SUID binaries, file capabilities, container markers), not as steps to take
 </post_exploitation>
 
 <waf_and_filter_bypasses>
@@ -122,7 +124,7 @@ Example: push graphic-context\nfill 'url(https://x.tld/a"|id>/tmp/o")'\npop grap
 <validation>
 1. Provide a minimal, reliable oracle (DNS/HTTP/timing) proving code execution.
 2. Show command context (uid, gid, cwd, env) and controlled output.
-3. Demonstrate persistence or file write under application constraints.
+3. If a write is needed to show impact, use one harmless temporary marker file and remove it afterwards.
 4. If containerized, prove boundary crossing attempts (host files, kube APIs) and whether they succeed.
 5. Keep PoCs minimal and reproducible across runs and transports.
 </validation>

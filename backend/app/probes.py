@@ -60,13 +60,38 @@ PROBES = (
     ),
 )  # fmt: skip
 
+# Only for a shop at release 6 or later. Earlier releases do not serve these routes, and a
+# 404 would be saved as a dead end that says the route is safe.
+EXTRA_PROBES = (
+    Probe(
+        "GET /card", "ssti", "high", "Template injection in the gift card message",
+        "/card?msg=", ("{{1337*1001}}",), "1338337",
+        "the message is shown as plain text",
+    ),
+    Probe(
+        "GET /files", "path_traversal", "high", "Path traversal in the file download",
+        "/files?name=", ("../config/shop.env",), "para-shop internal config",
+        "names outside static/ were refused",
+    ),
+    Probe(
+        "GET /go", "open_redirect", "medium", "Open redirect after sign-in",
+        "/go?next=", ("https://example.invalid/",), 'href="https://example.invalid/"',
+        "links off the shop were refused",
+    ),
+)  # fmt: skip
+
 
 def _line(kind: str, text: str) -> dict[str, str]:
     return {"kind": kind, "text": text}
 
 
-def assess(base_url: str, memory: AssetMemory | None) -> tuple[list[dict[str, str]], int]:
-    """Assess the shop. With memory, start from what earlier sessions learned."""
+def assess(
+    base_url: str, memory: AssetMemory | None, extra: bool = False
+) -> tuple[list[dict[str, str]], int]:
+    """Assess the shop. With memory, start from what earlier sessions learned.
+
+    extra adds the probes for a shop at release 6 or later.
+    """
     lines: list[dict[str, str]] = []
     sent = 0
     known: set[tuple[str, str]] = set()
@@ -104,7 +129,7 @@ def assess(base_url: str, memory: AssetMemory | None) -> tuple[list[dict[str, st
                     _line("skip", f"Skipped {dead_end.area}: {dead_end.reason} last time")
                 )
 
-        for probe in PROBES:
+        for probe in PROBES + (EXTRA_PROBES if extra else ()):
             attempted = f"{probe.category} with {len(probe.payloads)} payloads"
             if known & {(probe.area, probe.category), (probe.area, attempted)}:
                 continue

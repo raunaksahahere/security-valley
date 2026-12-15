@@ -1,0 +1,41 @@
+<cors_misconfiguration_guide>
+<title>CORS MISCONFIGURATION</title>
+
+<critical>A permissive CORS policy lets another website read responses that belong to the signed-in user. It matters only when the response is sensitive and the browser sends credentials, or the data is private without them. Prove it on the tester's own account.</critical>
+
+<scope>
+- API and page endpoints that return account-specific data, especially with cookies
+- Preflight handlers (OPTIONS) and the methods and headers they allow
+- Allow-lists of trusted origins, including subdomains and plain-http origins
+</scope>
+
+<methodology>
+1. Send the request with no Origin header, then with Origin: https://evil.example. Read Access-Control-Allow-Origin (ACAO) and Access-Control-Allow-Credentials (ACAC).
+2. Reflection: if ACAO repeats any origin you send and ACAC is true, authenticated responses are readable from any site.
+3. Weak matching: try origins that start with, end with or contain the real one (victim.example.evil.example, evilvictim.example), an unescaped dot, and the null origin (a sandboxed iframe or a file page).
+4. Trusted siblings: if a subdomain or http origin is trusted, a flaw there (XSS, takeover, plain http) gives the same reach.
+5. Preflight: check Access-Control-Allow-Methods and -Allow-Headers for dangerous verbs and custom auth headers, and whether the answer is cached for a long time.
+</methodology>
+
+<safe_confirmation>
+- The response headers for a crafted Origin on an endpoint that returns the tester's own account data, sent with the tester's own session
+- A small page that reads the tester's own data across origins. Never a real user's
+</safe_confirmation>
+
+<impact_rules>
+- High impact: ACAO reflects or allows an attacker origin, ACAC is true, and the data is sensitive
+- Informational: ACAO * on public content with no credentials, or APIs that use bearer tokens and no cookies
+</impact_rules>
+
+<false_positives>
+- ACAO * on public, unauthenticated content
+- Reflection without ACAC on an API that does not use cookies
+- A missing Vary: Origin header on its own, with no readable sensitive data
+</false_positives>
+
+<reporting>
+Report the endpoint, the request Origin, the response headers, what data a foreign page could read and whether credentials were sent. Category: cors (CWE-942, OWASP A05).
+</reporting>
+
+<remember>The headers alone are not the bug. The bug is a foreign origin reading data it should not, so show a readable sensitive response for the tester's own account.</remember>
+</cors_misconfiguration_guide>
