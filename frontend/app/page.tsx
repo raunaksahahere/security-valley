@@ -111,7 +111,7 @@ export default function Page() {
 
       <footer className="wrap">
         <Link href="/" className="brand"><Mark /><span className="wordmark">Security <b>Valley</b></span></Link>
-        <p>Built for Buildathon 2026 by Studio1, with memory by <a href="https://geniffy.com">Geniffy</a> and sign-in by <a href="https://clerk.com">Clerk</a>. <a href="https://github.com/raunaksahahere/security-valley">Source on GitHub</a>.</p>
+        <p>Built by team Virtual Valley for Buildathon 2026 by Studio1, with memory by <a href="https://geniffy.com">Geniffy</a> and sign-in by <a href="https://clerk.com">Clerk</a>. <a href="https://github.com/raunaksahahere/security-valley">Source on GitHub</a>.</p>
       </footer>
     </>
   );
